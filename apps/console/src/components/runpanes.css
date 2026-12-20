@@ -1,0 +1,172 @@
+/* An open document: the original and the chunks side by side. As on other screens, the white
+   panel is divided by lines only, and the panes take all the remaining height (there is no
+   height to drag). */
+.wb { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+.wb-panes {
+  flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--surface-border);
+  /* Space between the title row and the panes. */
+  margin-top: 12px;
+}
+/* When narrow the panes stack, each taking half the height. */
+@media (max-width: 1000px) { .wb-panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+
+.wb-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.wb-pane + .wb-pane { border-left: 1px solid var(--surface-border); }
+@media (max-width: 1000px) {
+  .wb-pane + .wb-pane { border-left: none; border-top: 1px solid var(--surface-border); }
+}
+
+.wb-pane-head { flex: none; padding: 8px 12px; border-bottom: 1px solid var(--surface-border); }
+/* Gives both pane heads the same height. The zoom buttons of the original (28) and the dropdown
+   and badge of the chunks (25) differ, which put the lines out of step. */
+.wb-pane-head > div { min-height: 28px; }
+
+.wb-pane-body { flex: 1; min-height: 0; overflow: auto; padding: 12px; background: var(--surface-panel); }
+
+/* The original fills the pane. The viewer (PdfPage) decides its own margins, so none are added
+   here. */
+.wb-pane-body[data-original="true"] { padding: 0; }
+
+/* Where a PDF that pdf.js could not open is handed to the browser's built-in viewer. */
+.wb-page {
+  display: block; width: 100%; height: 100%;
+  border: 0; background: var(--surface-sunken);
+}
+
+/* Text and image originals are shown as text and <img> instead of in the browser's viewer, so
+   there is nowhere for a script to run. */
+.wb-text {
+  margin: 0; padding: 14px 16px; white-space: pre-wrap; word-break: break-word;
+  font-family: var(--mantine-font-family-monospace); font-size: 12.5px; line-height: 1.6;
+}
+.wb-image { display: block; max-width: 100%; margin: 0 auto; }
+
+/* ── One page of the original PDF (PdfPage) ───────────────────────────────── */
+
+/* scrollbar-gutter reserves the scrollbar's space. Fit to width computes the scale from this
+   element's width, and a scrollbar appearing late would narrow it and make the scale jitter. */
+.wb-pdf {
+  position: relative;
+  height: 100%; overflow: auto; scrollbar-gutter: stable;
+  background: var(--surface-sunken);
+}
+/* A page scaled smaller than the pane is centered. With fit to width or fit to page it fits
+   exactly anyway. */
+.wb-pdf-page {
+  position: relative; width: max-content; margin-inline: auto;
+  /* The edge between the paper and the pane, drawn as a shadow so it does not affect layout. */
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.wb-pdf-page canvas { display: block; background: #fff; }
+
+/* The point is not to read the original but to select text in it and compare it with the
+   chunks. So transparent text is laid over the image at its real position: the TextLayer of
+   pdf.js sets --font-height, --scale-x and --rotate on each span, and sizes are multiplied by
+   --total-scale-factor (set by PdfPage). The vendor CSS (pdf_viewer.css) is not imported
+   because it also sets color-scheme on :root and disturbs the theme. Only the rules the text
+   layer needs are copied here. */
+.wb-pdf-text {
+  position: absolute; inset: 0; overflow: clip;
+  line-height: 1; text-align: initial; opacity: 1;
+  forced-color-adjust: none; transform-origin: 0 0;
+  /* TextLayer computes its width and height from these names (setLayerDimensions). */
+  --scale-round-x: 1px; --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.wb-pdf-text :is(span, br) {
+  color: transparent; position: absolute; white-space: pre;
+  cursor: text; transform-origin: 0% 0%; user-select: text;
+}
+.wb-pdf-text > :not(.markedContent),
+.wb-pdf-text .markedContent span:not(.markedContent) {
+  --font-height: 0; --scale-x: 1; --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.wb-pdf-text .markedContent { display: contents; }
+.wb-pdf-text ::selection { background: rgba(37, 99, 235, 0.3); color: transparent; }
+
+/* While rendering, the previous page stays and only an overlay is shown. A white flash on
+   every page turn would interrupt comparing the two panes. */
+.wb-pdf-busy {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--surface-sunken) 55%, transparent);
+  pointer-events: none;
+}
+
+/* The thick left border only marks where a chunk starts, and all are the same gray. Different
+   colors would suggest the chunks can be selected, and there is no selection here. */
+.wb-chunk {
+  border: 1px solid var(--surface-border);
+  border-left: 3px solid var(--mantine-color-gray-4);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--surface-panel);
+  padding: 8px 10px;
+}
+/* Per-chunk actions appear on hover only. Always visible on every chunk, the buttons would be
+   read before the text. */
+.wb-chunk .wb-chunk-act { opacity: 0; transition: opacity 80ms; }
+.wb-chunk:hover .wb-chunk-act, .wb-chunk .wb-chunk-act:focus-visible,
+.wb-chunk .wb-chunk-act[aria-expanded="true"] { opacity: 1; }
+.wb-chunk-text {
+  margin: 4px 0 0; white-space: pre-wrap; word-break: break-word;
+  font-size: 12.5px; line-height: 1.65;
+}
+
+/* Page navigation belongs to the pane it moves, so it sits in the pane. */
+.wb-pane-foot {
+  flex: none; position: relative;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--surface-border);
+}
+/* Pagination stays centered and this sits at the right end: for the left pane, that is between
+   the two panes. */
+.wb-pane-foot-end { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+
+/* The processing history dialog (JobList) */
+.wb-work { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.wb-work-row {
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: var(--mantine-radius-md);
+  background: var(--surface-panel);
+  overflow: hidden;
+}
+.wb-work-row[data-failed] { border-color: var(--mantine-color-red-3); }
+.wb-work-head { display: flex; align-items: center; gap: 10px; padding: 7px 10px; }
+.wb-work-row[data-failed] .wb-work-head { background: var(--mantine-color-red-0); }
+
+.wb-work-detail {
+  border-top: 1px solid var(--mantine-color-gray-2);
+  padding: 8px 10px;
+  background: var(--surface-page);
+  display: flex; flex-direction: column; gap: 6px;
+}
+/* The reason keeps its line breaks: a stack trace squeezed into one line is unreadable. */
+.wb-activity-error {
+  margin: 0; flex: 1; min-width: 0;
+  white-space: pre-wrap; word-break: break-word;
+  font-family: var(--mantine-font-family-monospace); font-size: 11.5px; line-height: 1.55;
+  color: var(--mantine-color-red-9);
+}
+
+.wb-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; height: 100%; min-height: 260px; text-align: center;
+}
+
+/* What made the chunks: a name column and a value column. A long prompt goes in a box with a
+   capped height. */
+.how-made { display: grid; gap: 4px; }
+.how-made-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.how-made-long {
+  margin: 0; max-height: 140px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  font-family: var(--mantine-font-family-monospace); font-size: 11px; line-height: 1.45;
+  padding: 6px 8px; border-radius: 6px; background: var(--mantine-color-gray-0);
+  border: 1px solid var(--surface-border);
+}

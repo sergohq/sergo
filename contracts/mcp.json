@@ -1,0 +1,140 @@
+{
+  "example_key": {
+    "name": "energy-outlooks",
+    "description": "EIA's 2023 energy outlook release decks, uploaded as PowerPoint files: the International Energy Outlook 2023 (IEO2023, world projections to 2050) and the Annual Energy Outlook 2023 (AEO2023, United States projections to 2050)",
+    "folders": [
+      "Energy outlooks"
+    ]
+  },
+  "serverInfo": {
+    "name": "energy-outlooks",
+    "title": "energy-outlooks",
+    "version": "0.1.0",
+    "description": "EIA's 2023 energy outlook release decks, uploaded as PowerPoint files: the International Energy Outlook 2023 (IEO2023, world projections to 2050) and the Annual Energy Outlook 2023 (AEO2023, United States projections to 2050)"
+  },
+  "instructions": "energy-outlooks — a document store you can search.\nEIA's 2023 energy outlook release decks, uploaded as PowerPoint files: the International Energy Outlook 2023 (IEO2023, world projections to 2050) and the Annual Energy Outlook 2023 (AEO2023, United States projections to 2050)\nUse `search` first; it returns the best-matching excerpts, grouped by document. Use `read_document` with an id from this server's `search` to read more of one document — a page, the pages around an excerpt, or the whole. Use `list_documents` to see what is here without searching, or when a search finds nothing. Use `view_page` to look at a page as a picture when its text is missing or a table, chart or figure matters — it costs more tokens than text.",
+  "tools": [
+    {
+      "name": "search",
+      "description": "Search energy-outlooks: EIA's 2023 energy outlook release decks, uploaded as PowerPoint files: the International Energy Outlook 2023 (IEO2023, world projections to 2050) and the Annual Energy Outlook 2023 (AEO2023, United States projections to 2050). Returns the best-matching excerpts — at most half of them from one document — grouped by document, with the document id, name and folder path, and each excerpt's page (and heading: the section in Word files, the slide title in PowerPoint files). `pages_estimated: true` on a document means its page numbers are estimates — `read_document` takes them, `view_page` may show other pages. `view_page_may_help: true` on an excerpt means the text of that page may miss a figure, chart or table — `view_page` shows the page. `image_only_pages` lists pages of that document with no text, only a picture, which search cannot find. When the excerpts do not answer, the answer may be on one of those, or on the pages next to an excerpt (`read_document` with `page` and `to_page`).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "What to look for — plain words or a question"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10,
+            "description": "How many excerpts to return (at most half of them from one document)"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 80,
+            "default": 0,
+            "description": "Skip this many excerpts — the result says the offset of the next ones when there are more"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only search these folders, by name: Energy outlooks — or any folder inside them, by its own name"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "list_documents",
+      "description": "List the documents in energy-outlooks — newest first, with the id, name, folder path, format, page count and the pages to view (figures or tables the text does not carry) of each. Use it to see what is here without searching, or when a search finds nothing. `indexed: false` means search cannot find a document yet: with `processing` it will show up soon, otherwise someone has to process it. `pages_estimated` means the page count and numbers are estimates.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only list these folders, by name: Energy outlooks — or any folder inside them, by its own name"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Skip this many — use `next_offset` from the last result"
+          }
+        }
+      }
+    },
+    {
+      "name": "read_document",
+      "description": "Read the text of a document from energy-outlooks — use an id from energy-outlooks's `search` or `list_documents`. Returns its name, folder, how many pages it has, and the text: one page when `page` is given, pages `page` to `to_page` when both are given (such as the pages around a search excerpt), otherwise the whole document up to a limit (then it says up to which page it got). `pages_to_view` lists pages whose text may miss a figure, chart or table — use `view_page` on those when they matter. `view_page_may_help: true` says the one page read is such a page.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "The id from a search result"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "One page's text, or the first page with `to_page` — leave out for the whole document"
+          },
+          "to_page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "With `page`: read through this page too"
+          }
+        },
+        "required": [
+          "document_id"
+        ]
+      }
+    },
+    {
+      "name": "view_page",
+      "description": "Look at one page of a document from energy-outlooks as a picture (or a one-page PDF) — for pages where `read_document` gives little or no text, or when a table, chart or figure matters. Costs more tokens than text, so read the text first. Only for PDFs and files with a PDF copy.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "The id from a search result or list_documents"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The page to look at — usually one marked `view_page_may_help`, or in `image_only_pages` or `pages_to_view`"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "image",
+              "pdf"
+            ],
+            "default": "image",
+            "description": "image (PNG) works everywhere; pdf keeps the text layer"
+          }
+        },
+        "required": [
+          "document_id",
+          "page"
+        ]
+      }
+    }
+  ]
+}

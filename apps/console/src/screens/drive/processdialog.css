@@ -1,0 +1,15 @@
+/* The process dialog: preset cards (the choice button on top, the model line below), the three
+   cost cells, and the file expander */
+.pd-card { border: 1px solid var(--mantine-color-gray-3); border-radius: 10px; }
+.pd-card[data-checked] { border-color: var(--mantine-color-blue-6); box-shadow: 0 0 0 1px var(--mantine-color-blue-6); }
+/* Scoped inside the card so it wins over the button default (padding 0) */
+.pd-card .pd-card-main { display: block; width: 100%; padding: 10px 12px; border-radius: 10px; }
+.pd-card .pd-card-main:hover { background: var(--mantine-color-gray-0); }
+.pd-card-model { padding: 0 12px 10px 42px; }
+.pd-info { color: var(--mantine-color-dimmed); flex: none; }
+.pd-tile { background: var(--mantine-color-gray-1); border-radius: 8px; padding: 8px 10px; }
+.pd-tile-value { font-size: 18px; font-weight: 500; line-height: 1.4; }
+.pd-files-toggle.pd-files-toggle { padding: 4px 2px; border-radius: 6px; }
+.pd-files-toggle:hover { background: var(--mantine-color-gray-0); }
+/* Options for a single file, expanded right under its row */
+.pd-opts-row > td { background: var(--mantine-color-gray-0); padding: 10px 12px 12px 24px; }

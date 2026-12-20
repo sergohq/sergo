@@ -1,0 +1,301 @@
+/**
+ * Layout-only styles. Every color, radius, and font here resolves to a token
+ * from theme.ts — nothing in this file defines its own palette.
+ *
+ * The compatibility layer that carried the pre-Mantine screens (`.card`,
+ * `.btn`, `.badge`, `.input`, `.callout`, `.toolbar`, …) is gone — every screen
+ * is on Mantine components now. What's left is the shell (top bar, explorer
+ * panes, admin sub-nav) and a few things Mantine has no component for: the
+ * folder tree node, the resize handle, the diagnosis funnel.
+ */
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Digits line up column-to-column in every table and metric. */
+table, .metric-value, code, .doc-text {
+  font-variant-numeric: tabular-nums;
+}
+
+button { font: inherit; cursor: pointer; }
+input, select, textarea { font: inherit; }
+
+/* iOS Safari zooms in when an input smaller than 16px gets focus, and stays zoomed. The search box
+   and the login form are always 16px; the rest become 16px on touch devices only, so desktop
+   forms keep their compact size. !important is needed to win over Mantine's classes. */
+@media (hover: none) and (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+/* The shell (Sidebar, top strip, body panel) is in components/shell.css */
+
+/* Folder tree node — the chevron always reserves its column so leaves line up
+   with their siblings and a parent reads as a parent at a glance. */
+.node {
+  display: flex; align-items: center; gap: 6px;
+  /* Mantine puts the level indent on --label-offset and applies it as
+     padding-inline-start. A `padding` shorthand here wipes it out and every
+     depth lines up flush — so add to it instead of replacing it. */
+  padding-block: 5px;
+  padding-inline-end: 6px;
+  padding-inline-start: calc(var(--label-offset, 0px) + 6px);
+  border-radius: var(--control-radius); cursor: pointer; font-size: 14px;
+}
+.node:hover { background: var(--surface-sunken); }
+.node.selected {
+  background: var(--mantine-color-accent-0); color: var(--mantine-color-accent-8); font-weight: 500;
+}
+.node.selected .node-icon { color: var(--mantine-color-accent-7); }
+.node.disabled { opacity: .45; cursor: default; }
+.node-chevron {
+  flex: none; width: 18px; height: 18px; border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--mantine-color-gray-6);
+}
+.node-chevron[data-has-children]:hover { background: var(--mantine-color-gray-3); }
+.node-icon { flex: none; color: var(--mantine-color-gray-6); }
+.node-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+.doc-pane { max-height: 600px; overflow: auto; background: var(--surface-page); }
+.doc-text {
+  margin: 0; white-space: pre-wrap; word-break: break-word;
+  font-family: var(--mantine-font-family-monospace); font-size: 12.5px; line-height: 1.6;
+}
+
+/* "Why isn't this found?" — a funnel. Layers under the first one that isn't done
+   (waiting, retrying or failed) are dimmed because they can't be judged until it clears. */
+.layers { display: flex; flex-direction: column; }
+.layer {
+  display: flex; gap: 10px; padding: 10px 0;
+  border-bottom: 1px solid var(--surface-border);
+}
+.layer:last-child { border-bottom: none; }
+.layer-mark {
+  flex: none; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--mantine-color-green-0); color: var(--mantine-color-green-9);
+}
+.layer[data-state="bad"] .layer-mark {
+  background: var(--mantine-color-red-0); color: var(--mantine-color-red-8);
+}
+.layer[data-state="warn"] .layer-mark {
+  background: var(--mantine-color-orange-0); color: var(--mantine-color-orange-8);
+}
+.layer[data-state="wait"] .layer-mark {
+  background: var(--mantine-color-gray-1); color: var(--mantine-color-gray-7);
+}
+.layer[data-blocked] { opacity: .45; }
+.layer[data-blocked] .layer-mark {
+  background: var(--mantine-color-gray-1); color: var(--mantine-color-gray-6);
+}
+.layer-body { min-width: 0; }
+
+.score-bar {
+  display: flex; height: 6px; border-radius: 3px; overflow: hidden;
+  background: var(--mantine-color-gray-2); width: 120px;
+}
+.score-bar i { display: block; height: 100%; }
+
+/* The Documents explorer (list, details pane) is in screens/drive/drive.css */
+
+/* Scope picker — same two-pane shape as the Documents explorer, sized to sit
+   inside a modal. Each pane scrolls on its own. */
+.scope-picker { display: flex; min-height: 0; }
+.scope-tree {
+  flex: none; width: 250px; min-width: 0; overflow: auto; padding: 8px;
+  border-right: 1px solid var(--surface-border);
+}
+.scope-files { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.scope-files-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-bottom: 1px solid var(--surface-border);
+}
+.scope-files-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px; }
+.scope-files-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 12px; border-top: 1px solid var(--surface-border);
+}
+.node-check { flex: none; }
+
+/* Matches Mantine's default input chrome so the picker sits level with the
+   real inputs beside it in a toolbar. */
+.folder-picker-target {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; min-height: 36px; padding: 0 8px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-default);
+  background: var(--surface-panel);
+}
+.folder-picker-target:hover { background: var(--surface-sunken); }
+.folder-picker-target:focus-visible {
+  outline: none; border-color: var(--mantine-color-accent-6);
+}
+.folder-picker-icon { color: var(--mantine-color-dimmed); flex: none; }
+
+/* An explanation behind an icon. The icon reads at 14px next to an xs label,
+   but padding pushed out by an equal negative margin makes the target 24px
+   without moving anything around it. */
+.info-hint {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 5px; margin: -5px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-dimmed);
+  cursor: help;
+}
+.info-hint:hover { color: var(--mantine-color-text); }
+.info-hint:focus-visible {
+  outline: 2px solid var(--mantine-color-accent-6); outline-offset: -1px;
+}
+
+/* Two columns on a wide screen, stacked when there isn't room. */
+.detail-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .detail-cols { grid-template-columns: 1fr; } }
+
+.metric-row {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px; margin-bottom: 20px;
+}
+@media (max-width: 900px) { .metric-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.metric-tile {
+  display: block; padding: 14px 16px; text-align: left;
+  background: var(--surface-panel); border: 1px solid var(--surface-border);
+  border-radius: var(--mantine-radius-md);
+}
+button.metric-tile:hover { background: var(--surface-sunken); }
+
+/* A panel that folds to its own header — the header is the hit target, so it
+   has to answer the hover the way a row does. */
+.disclosure-head { border-radius: var(--mantine-radius-md); }
+.disclosure-head:hover { background: var(--surface-sunken); }
+.metric-value {
+  font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15;
+  font-variant-numeric: tabular-nums; margin: 4px 0 2px;
+}
+
+/* Anything read character by character — keys, usernames, versions, URLs. The
+   uppercase reset is for Badge: a mask shouted back in caps is not the string
+   anyone copied. */
+.mono {
+  font-family: var(--mantine-font-family-monospace);
+  text-transform: none; letter-spacing: 0; font-variant-ligatures: none;
+}
+
+/* A scope holds several keys, and each has its own last-used moment. The key
+   cell and the timestamp cell share this rhythm so the two line up row by row
+   instead of drifting apart as keys are added. */
+.key-lines { display: flex; flex-direction: column; gap: 2px; }
+.key-lines > * { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+
+/* A key shown only once. It cannot be shown again, so it must not be missed: a pale accent panel
+   with an accent title. The key box inside looks like the usage examples (.code-snippet). */
+.key-once-panel {
+  padding: 12px; border-radius: 10px;
+  background: var(--mantine-color-accent-0); border: 1px solid var(--mantine-color-accent-3);
+}
+.key-once-icon { flex: none; color: var(--mantine-color-accent-6); }
+.key-once-title { color: var(--mantine-color-accent-8); }
+.key-once {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 12.5px; line-height: 1.5; word-break: break-all; user-select: all;
+  background: var(--surface-panel); border: 1px solid var(--surface-border);
+  border-radius: var(--control-radius); padding: 8px 10px;
+}
+
+.preview-snippet {
+  background: var(--surface-sunken); border-radius: var(--control-radius);
+  padding: 8px 10px; white-space: pre-wrap;
+}
+
+.crumbs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; white-space: nowrap; }
+.crumb { display: inline-flex; gap: 8px; align-items: center; }
+.crumbs a { color: var(--mantine-color-dimmed); text-decoration: none; cursor: pointer; }
+.crumbs a:hover { color: var(--mantine-color-text); }
+.crumbs .sep { color: var(--mantine-color-gray-4); }
+.crumbs b { font-weight: 600; }
+
+.drop-target {
+  outline: 2px dashed var(--mantine-color-accent-5); outline-offset: -2px;
+  background: var(--mantine-color-accent-0) !important;
+  border-radius: var(--control-radius);
+}
+
+.state-empty {
+  border: 1px dashed var(--mantine-color-gray-4); border-radius: var(--mantine-radius-md);
+  padding: 36px; text-align: center; margin: 8px 0;
+}
+.state-empty--plain { border-color: transparent; padding-top: 56px; }
+
+/* 24px minimum pointer target (WCAG 2.5.8) — the label alone is 19px tall. */
+.th-sort {
+  background: none; border: none; color: var(--mantine-color-dimmed);
+  font-weight: 600; font-size: 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 24px; padding: 0 4px; margin-left: -4px;
+  border-radius: var(--control-radius);
+}
+.th-sort:focus-visible { outline: 2px solid var(--mantine-color-accent-6); outline-offset: -2px; }
+.th-sort:hover { color: var(--mantine-color-text); }
+.th-sort-dir { font-size: 9px; }
+
+.drop-overlay-msg {
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 6px; font-size: 18px;
+  pointer-events: none;
+}
+
+/* Stays on screen with many uploads: the header stays and only the rows scroll. */
+.uploads-panel {
+  position: fixed; right: 20px; bottom: 20px; z-index: 90; width: 320px;
+  max-height: min(420px, calc(100vh - 120px)); display: flex; flex-direction: column;
+  background: var(--surface-panel); border: 1px solid var(--surface-border);
+  border-radius: var(--mantine-radius-md); padding: 12px 14px;
+  box-shadow: 0 10px 28px rgba(17, 19, 23, .14);
+}
+.uploads-list { overflow-y: auto; min-height: 0; }
+.uploads-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 6px; font-size: 13px;
+}
+
+.upload-row {
+  display: flex; align-items: center; gap: 8px; padding: 3px 0;
+  font-size: 13px; min-width: 0;
+}
+.upload-row .upload-text { display: flex; flex-direction: column; min-width: 0; }
+.upload-row .upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-state { flex: none; width: 16px; text-align: center; }
+.upload-state.done { color: var(--mantine-color-green-light-color); }
+.upload-state.error { color: var(--mantine-color-red-light-color); }
+
+/* A row in the people search dropdown. Selectable rows are filled on hover and their + is
+   highlighted. */
+.hit-option { border-radius: 6px; }
+.hit-option .hit-add { color: var(--mantine-color-gray-5); flex: none; }
+.hit-option[data-combobox-selected] .hit-add,
+.hit-option:hover .hit-add { color: var(--mantine-color-accent-6); }
+
+/* Code that can be copied (key usage examples). The copy button at the top right darkens on
+   hover. */
+.code-snippet {
+  position: relative; background: var(--surface-sunken); border: 1px solid var(--surface-border);
+  border-radius: var(--control-radius);
+}
+.code-snippet pre {
+  margin: 0; padding: 8px 32px 8px 10px; overflow-x: auto;
+  font-family: var(--mantine-font-family-monospace); font-size: 12px; line-height: 1.5;
+  white-space: pre;
+}
+.code-copy {
+  position: absolute; top: 6px; right: 6px; display: inline-flex; padding: 3px; border-radius: 4px;
+  color: var(--mantine-color-gray-6);
+}
+.code-copy:hover { color: var(--mantine-color-text); background: var(--nav-hover); }
+.code-snippet.wrap pre { white-space: pre-wrap; word-break: break-all; overflow-x: visible; }

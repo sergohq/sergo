@@ -1,0 +1,27 @@
+[project]
+name = "sergo-processor"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Sergo — the contract a processor keeps (job queue, registry, chunk output) and helpers"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+  "sqlalchemy[asyncio]>=2.0",
+  "psycopg[binary]>=3.2",
+  "pydantic>=2.7",
+  # sealing of provider keys (sealed)
+  "cryptography>=43",
+  "sergo-search",
+  # PDFium, opened in one place (pdf.py)
+  "pypdfium2>=5",
+  "pillow>=11",  # pages rendered by PDFium, saved as PNG
+  "tiktoken>=0.14.0",  # token counts for the page splitter
+  "boto3>=1.35",  # S3 store. Conditional writes (IfNoneMatch) need 1.35
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sergo_processor"]

@@ -1,0 +1,54 @@
+/* Notices: the dialog after sign-in and the bar above lists. Colors are the --notice-* tokens in
+   theme.ts. */
+
+/* ── The bar above lists ── */
+/* Left 40 is where the title and the row lines start, right 12 is the list padding, so the bar
+   is as wide as the list. */
+.notice-banner {
+  flex: none; display: flex; align-items: center; gap: 12px;
+  margin: 0 12px 8px 40px; padding: 10px 8px 10px 16px;
+  border-radius: 16px; background: var(--notice-info-bg);
+}
+.notice-banner[data-kind="warning"] { background: var(--notice-warn-bg); }
+.notice-banner-icon { flex: none; display: inline-flex; color: var(--notice-info-icon); }
+.notice-banner[data-kind="warning"] .notice-banner-icon { color: var(--notice-warn-icon); }
+.notice-banner-text { flex: 1; min-width: 0; }
+.notice-banner-title { font-size: 14px; font-weight: 500; line-height: 20px; }
+/* An admin's long text is cut at two lines. The dialog opened by Details has the full text. */
+.notice-banner-sub {
+  font-size: 13px; line-height: 18px; color: var(--mantine-color-dimmed);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.notice-banner-actions { flex: none; display: flex; align-items: center; gap: 4px; }
+
+/* When narrow the buttons go under the text, so the text is not squeezed to a word or two. */
+@container list (max-width: 559px) {
+  .notice-banner { flex-wrap: wrap; margin-left: 12px; align-items: flex-start; }
+  .notice-banner-icon { margin-top: 1px; }
+  .notice-banner-text { flex-basis: calc(100% - 72px); }
+  .notice-banner-actions { order: 3; flex-basis: 100%; padding-left: 26px; }
+  .notice-banner .mantine-CloseButton-root { margin-left: auto; }
+}
+
+/* ── The dialog after sign-in ── */
+.notice-modal { padding: 20px 24px 8px; }
+.notice-modal-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+.notice-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--notice-info-bg); color: var(--notice-info-icon);
+}
+.notice-mark[data-kind="warning"] { background: var(--notice-warn-bg); color: var(--notice-warn-icon); }
+.notice-title { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
+.notice-body { margin-top: 14px; font-size: 14px; line-height: 1.6; }
+.notice-body p { margin: 0 0 10px; }
+.notice-body ul { margin: 0 0 10px; padding-left: 20px; }
+.notice-body li + li { margin-top: 2px; }
+.notice-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; }
+.notice-modal-foot {
+  display: flex; align-items: center; gap: 8px; padding: 14px 24px 18px;
+}
+/* Position among several notices: one dot per notice. */
+.notice-dots { display: inline-flex; gap: 6px; }
+.notice-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--mantine-color-gray-4); }
+.notice-dots span[data-on] { background: var(--mantine-color-ink-6); }

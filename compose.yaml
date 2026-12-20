@@ -1,0 +1,418 @@
+name: sergo
+
+# Settings go in `.env` next to this file. What each one does, and how to turn on the optional
+# services, is described at https://sergohq.com/docs/configuration/ ("configuration docs" below).
+# Sign-in and email have a page of their own (https://sergohq.com/docs/sign-in-and-email/), and so
+# do the search backends (https://sergohq.com/docs/search-backends/).
+#
+# The database the API and the three processors connect to. For a Postgres you already run, put
+# its address and SERGO_POSTGRES_REPLICAS=0 in `.env` (configuration docs, "Your own Postgres").
+x-database-url: &database-url "${SERGO_DATABASE_URL:-postgresql+psycopg://sergo:sergo@postgres:5432/sergo}"
+
+# Where originals and renditions are stored. The API and the processors use the same store. The
+# default is the volume `originals` (/data). With SERGO_S3_BUCKET in `.env`, files go to that
+# S3-compatible bucket instead. Create the bucket first. The credentials need GetObject, PutObject,
+# DeleteObject and ListBucket on it. Outside AWS (MinIO and the like), set SERGO_S3_ENDPOINT. An
+# empty endpoint, region or key falls back to boto3's standard configuration, so an IAM role needs
+# no keys.
+x-storage: &storage
+  SERGO_DATA_DIR: /data
+  SERGO_S3_BUCKET: ${SERGO_S3_BUCKET:-}
+  SERGO_S3_ENDPOINT: ${SERGO_S3_ENDPOINT:-}
+  SERGO_S3_REGION: ${SERGO_S3_REGION:-}
+  SERGO_S3_ACCESS_KEY: ${SERGO_S3_ACCESS_KEY:-}
+  SERGO_S3_SECRET_KEY: ${SERGO_S3_SECRET_KEY:-}
+
+# Limits for reading a whole PDF (its text, the page measurements, matching chunks to pages), used
+# by the three processors. Left empty: 5000 pages and 300 seconds. A PDF over a limit is rejected.
+x-pdf-limits: &pdf-limits
+  SERGO_PDF_MAX_PAGES: ${SERGO_PDF_MAX_PAGES:-}
+  SERGO_PDF_MAX_SECONDS: ${SERGO_PDF_MAX_SECONDS:-}
+
+# Every service has a memory limit, a process limit and a restart policy. A file that blows up takes
+# down only its own container, which then restarts, and the host's OOM killer does not pick
+# Postgres. The memory limits can be changed in `.env`.
+
+# Logs rotate at a fixed size per service (Docker keeps them forever otherwise, until the disk
+# fills). The request log has client IP addresses, so this also bounds how much of it is kept.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  # ── Started by default, in dependency order: database → api → processors → console ──────────
+
+  postgres:
+    # The official postgres 17 image with the pgvector extension, which search by meaning on
+    # Postgres (HNSW) uses. A plain postgres image works too: keyword search runs, and search by
+    # meaning then needs OpenSearch.
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: sergo
+      POSTGRES_PASSWORD: sergo
+      POSTGRES_DB: sergo
+    # A parallel index build takes shared memory in /dev/shm, as much as maintenance_work_mem. With
+    # Docker's default of 64MB, the HNSW build of a dense store with 100,000 rows of 3072
+    # dimensions stops with "could not resize shared memory".
+    shm_size: 1g
+    # /dev/shm (the 1g above) counts toward this limit
+    mem_limit: ${SERGO_POSTGRES_MEM:-4g}
+    pids_limit: 512
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    ports:
+      - "127.0.0.1:5432:5432"
+    # 0 starts no Postgres container, for an external Postgres. The services that wait for it use
+    # `required: false`, so they start without it. There is one volume and one port, so do not set
+    # it above 1.
+    deploy:
+      replicas: ${SERGO_POSTGRES_REPLICAS:-1}
+
+  # The only way in: authentication, scope resolution, the audit log and every public API. It also
+  # runs the database migrations when it starts.
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      <<: *storage
+      SERGO_DATABASE_URL: *database-url
+      # The variables from here to SERGO_SIGNUP_CREDIT, and VERIFY_EMAIL, SIGN_IN, the two upload
+      # limits and ORIGINAL_ON_DEMAND below, are defaults: a value saved in Admin › Settings takes
+      # precedence until "Use the default" there (https://sergohq.com/docs/settings/).
+      SERGO_SIGNUP: ${SERGO_SIGNUP:-off}   # off | approval | open
+      # Credits a new account gets once when it becomes active, in the credit unit (like 0.5). Empty
+      # or 0 gives none.
+      SERGO_SIGNUP_CREDIT: ${SERGO_SIGNUP_CREDIT:-}
+      # Whether sign-up requires a name. On by default. Set false on a public server that wants a
+      # lower barrier.
+      SERGO_REQUIRE_NAME: ${SERGO_REQUIRE_NAME:-}
+      # How people are found: directory (part of a name or username, the default) or exact (the
+      # whole username only, for a public server with open sign-up)
+      SERGO_PEOPLE_SEARCH: ${SERGO_PEOPLE_SEARCH:-}
+      # How long a sign-in lasts, in hours (12), and how many days the trash (30) and the audit log
+      # (0 = forever) are kept
+      SERGO_SESSION_TTL_HOURS: ${SERGO_SESSION_TTL_HOURS:-}
+      SERGO_TRASH_RETENTION_DAYS: ${SERGO_TRASH_RETENTION_DAYS:-}
+      SERGO_AUDIT_RETENTION_DAYS: ${SERGO_AUDIT_RETENTION_DAYS:-}
+      # How credit amounts are shown ($, ₩, € or cr; the default is $) and the percentage added to
+      # each model's cost (15)
+      SERGO_CREDIT_UNIT: ${SERGO_CREDIT_UNIT:-}
+      SERGO_CREDIT_MARGIN: ${SERGO_CREDIT_MARGIN:-}
+      # Email (password reset, confirming the address at sign-up, sign-in codes) goes out over SMTP,
+      # through a sending service or a company mail server. With HOST empty there is no email at
+      # all. With HOST set, the API starts only if FROM and PUBLIC_URL (the console address that the
+      # links in the email point to) are set too (https://sergohq.com/docs/sign-in-and-email/).
+      SERGO_SMTP_HOST: ${SERGO_SMTP_HOST:-}
+      SERGO_SMTP_PORT: ${SERGO_SMTP_PORT:-}
+      SERGO_SMTP_USERNAME: ${SERGO_SMTP_USERNAME:-}
+      SERGO_SMTP_PASSWORD: ${SERGO_SMTP_PASSWORD:-}
+      SERGO_SMTP_SECURITY: ${SERGO_SMTP_SECURITY:-}   # starttls (default) | tls | none
+      SERGO_MAIL_FROM: ${SERGO_MAIL_FROM:-}
+      SERGO_PUBLIC_URL: ${SERGO_PUBLIC_URL:-}
+      SERGO_VERIFY_EMAIL: ${SERGO_VERIFY_EMAIL:-true}
+      # How people sign in: password (the default) or email (a code and a link sent by email; an
+      # unknown address gets a new account). email takes effect only when email is set up.
+      SERGO_SIGN_IN: ${SERGO_SIGN_IN:-}
+      # The terms of service and privacy policy that the consent line on the sign-up page links to.
+      # With both empty, the line is not shown.
+      SERGO_TERMS_URL: ${SERGO_TERMS_URL:-}
+      SERGO_PRIVACY_URL: ${SERGO_PRIVACY_URL:-}
+      # The address of the user documentation. The Docs link in the sidebar and the help links on
+      # each screen point to pages under it. Unset, they go to the public docs at sergohq.com. Set it
+      # empty (SERGO_DOCS_URL=) to hide them, as on a network that can't reach the internet, or point
+      # it at your own copy.
+      SERGO_DOCS_URL: ${SERGO_DOCS_URL-https://sergohq.com/docs/}
+      # Sign in with GitHub or Google: the id and secret of the OAuth app created with the provider.
+      # The sign-in page shows a button only for a provider that has both. SERGO_PUBLIC_URL is
+      # required, and the callback address to give the provider is
+      # <PUBLIC_URL>v1/auth/oauth/<github|google>/callback.
+      SERGO_OAUTH_GITHUB_CLIENT_ID: ${SERGO_OAUTH_GITHUB_CLIENT_ID:-}
+      SERGO_OAUTH_GITHUB_CLIENT_SECRET: ${SERGO_OAUTH_GITHUB_CLIENT_SECRET:-}
+      SERGO_OAUTH_GOOGLE_CLIENT_ID: ${SERGO_OAUTH_GOOGLE_CLIENT_ID:-}
+      SERGO_OAUTH_GOOGLE_CLIENT_SECRET: ${SERGO_OAUTH_GOOGLE_CLIENT_SECRET:-}
+      # Upload limits in MB: one file, and the total of the originals each person has uploaded
+      # (0 = no limit). A value changed in Admin › Settings takes precedence.
+      SERGO_MAX_FILE_MB: ${SERGO_MAX_FILE_MB:-100}
+      SERGO_USER_STORAGE_MB: ${SERGO_USER_STORAGE_MB:-1024}
+      # Rate limits, written "count/period" (10/15m). 0 turns a limit off. Left empty, the default
+      # applies (configuration docs, "Rate limits").
+      SERGO_RATE_LOGIN: ${SERGO_RATE_LOGIN:-}
+      SERGO_RATE_OAUTH: ${SERGO_RATE_OAUTH:-}
+      SERGO_RATE_SIGNUP: ${SERGO_RATE_SIGNUP:-}
+      SERGO_RATE_KEY_IP: ${SERGO_RATE_KEY_IP:-}
+      SERGO_RATE_KEY: ${SERGO_RATE_KEY:-}
+      SERGO_RATE_SEARCH: ${SERGO_RATE_SEARCH:-}
+      SERGO_RATE_UPLOAD: ${SERGO_RATE_UPLOAD:-}
+      SERGO_RATE_PEOPLE: ${SERGO_RATE_PEOPLE:-}
+      SERGO_RATE_MAIL: ${SERGO_RATE_MAIL:-}
+      SERGO_RATE_MAIL_IP: ${SERGO_RATE_MAIL_IP:-}
+      # The proxies whose X-Forwarded-For is trusted. Left empty: the private ranges (the compose
+      # network, a proxy on the same machine).
+      SERGO_TRUSTED_PROXIES: ${SERGO_TRUSTED_PROXIES:-}
+      SERGO_ORIGINAL_ON_DEMAND: ${SERGO_ORIGINAL_ON_DEMAND:-false}
+      # The OpenSearch address to start with. Once you connect or disconnect in Admin › Search
+      # index, what was saved there is used and this is not read again.
+      SEARCH_OPENSEARCH_URL: ${SEARCH_OPENSEARCH_URL:-}
+      # The connection pool. Each process sets its own, to stay within Postgres's default
+      # max_connections of 100.
+      SERGO_DB_POOL: "20"
+      SERGO_DB_POOL_OVERFLOW: "10"
+    # Search index builds run inside this container too. Raise it for a large install.
+    mem_limit: ${SERGO_API_MEM:-4g}
+    pids_limit: 512
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      - originals:/data
+      # The master key that seals provider keys. The API creates it on its first start. Besides the
+      # API, only baseline-io (transcribe-page.llm) mounts it.
+      - secrets:/secrets
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      # Not waited for when SERGO_POSTGRES_REPLICAS=0 (an external Postgres). The same goes for the
+      # processors.
+      postgres:
+        condition: service_healthy
+        required: false
+      # Not waited for when its profile is off
+      embedder:
+        condition: service_healthy
+        required: false
+      opensearch:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  # The processors that are always on. One image (baseline) runs as two services, one per pool. A
+  # processor writes itself to the `processors` table and claims its own jobs. Only what is too
+  # heavy to share an image (libreoffice) gets another one.
+  # baseline-cpu: the parsers (read-pdf.pypdfium2, read-docx.python-docx, read-pptx.python-pptx,
+  # read-text.plain), 2 slots. It is one Python process, so more slots still share one core. To use
+  # more CPU, add replicas (packages/processor/docs/internals.md, "Sync work and CPU").
+  # The API's migrations create the tables, so this starts after the API. After that it runs without
+  # the API.
+  baseline-cpu: &baseline
+    build:
+      context: .
+      dockerfile: apps/processor-baseline/Dockerfile
+    # No `image:` name shared by the two services: compose labels a built image with its service,
+    # so one name would point at whichever build finished last, and the next `up` would recreate
+    # the other service. Each gets its own tag; the layers are the same.
+    command: ["python", "-m", "processor_baseline.main", "serve", "--pool", "cpu"]
+    environment:
+      <<: [*storage, *pdf-limits]
+      SERGO_DATABASE_URL: *database-url
+      # The cap on DB connections of each replica (left empty, the value the image works out from
+      # the pools it serves). Replicas × this value, added up over the services, has to stay within
+      # Postgres's max_connections.
+      SERGO_PROCESSOR_DB_POOL: ${SERGO_BASELINE_CPU_DB_POOL:-}
+    # mem_limit applies to each replica
+    mem_limit: ${SERGO_BASELINE_CPU_MEM:-2g}
+    pids_limit: 512
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      - originals:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      api:
+        condition: service_healthy
+    # Time to finish the running jobs after SIGTERM. Past it comes SIGKILL, and those jobs go back
+    # to the queue once they are reclaimed.
+    stop_grace_period: 60s
+    # Replicas share the queue through SKIP LOCKED. Do not pin `hostname`: the instance name is
+    # hostname:pid, so replicas with the same name could not be told apart for jobs and
+    # notifications, and one that restarts would take back the others' running jobs too.
+    deploy:
+      replicas: ${SERGO_BASELINE_CPU_REPLICAS:-1}
+
+  # baseline-io: a model reads each page (transcribe-page.llm), 16 slots. Most of the time goes to
+  # waiting for responses, so it scales with slots, not replicas, and claim enforces each
+  # model's concurrency limit. Only this service mounts the master key that opens provider keys:
+  # baseline-cpu, which only runs parsers, has no key.
+  baseline-io:
+    <<: *baseline
+    command: ["python", "-m", "processor_baseline.main", "serve", "--pool", "io"]
+    environment:
+      <<: [*storage, *pdf-limits]
+      SERGO_DATABASE_URL: *database-url
+      SERGO_PROCESSOR_DB_POOL: ${SERGO_BASELINE_IO_DB_POOL:-}
+    # Any of the 16 slots may be rendering a page picture
+    mem_limit: ${SERGO_BASELINE_IO_MEM:-2g}
+    volumes:
+      - originals:/data
+      # The master key that opens the provider key carried on a transcribe-page.llm job. The API
+      # creates it.
+      - secrets:/secrets:ro
+    deploy:
+      replicas: ${SERGO_BASELINE_IO_REPLICAS:-1}
+
+  # The converter that turns office files (pptx, docx, xlsx, ppt, doc, xls, odt, odp, ods) into PDF.
+  # A PDF processor (read-pdf.pypdfium2 or transcribe-page.llm) then reads that PDF into chunks. The
+  # image is hundreds of MB and uses a lot of memory, so it runs apart from baseline, with a limit
+  # of its own. While it is stopped, jobs that need the PDF of an office file wait in the queue. PDF
+  # and text files are processed as usual.
+  libreoffice:
+    build:
+      context: .
+      dockerfile: apps/processor-libreoffice/Dockerfile
+    environment:
+      <<: [*storage, *pdf-limits]
+      SERGO_DATABASE_URL: *database-url
+      SERGO_PROCESSOR_DB_POOL: ${SERGO_LIBREOFFICE_DB_POOL:-}
+      SERGO_LIBREOFFICE_TIMEOUT: "300"
+    # soffice is a child process, so each slot (SLOTS in the image's main.py) really uses CPU and
+    # hundreds of MB. Raise this limit together with the slots.
+    mem_limit: ${SERGO_LIBREOFFICE_MEM:-2g}
+    pids_limit: 512
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      - originals:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      api:
+        condition: service_healthy
+    stop_grace_period: 60s
+    # mem_limit applies to each replica, so two replicas use twice the memory. Do not pin `hostname`
+    # (same reason as baseline).
+    deploy:
+      replicas: ${SERGO_LIBREOFFICE_REPLICAS:-1}
+
+  # The web console: nginx, serving the static files and passing the rest to the API
+  console:
+    build:
+      context: ./apps/console
+      args:
+        # To serve under a sub-path (https://example.org/sergo-app/), set this in `.env`, with the
+        # trailing slash. The proxy in front passes the path on without stripping it.
+        SERGO_BASE_PATH: ${SERGO_BASE_PATH:-/}
+    # Static files and proxying only. Uploads are streamed through, not buffered (nginx.conf).
+    mem_limit: 256m
+    pids_limit: 128
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # ── Started only when their profile is on: COMPOSE_PROFILES in `.env` (both: opensearch,embedder)
+
+  # A local embedder: `--profile embedder`, or COMPOSE_PROFILES=embedder to keep it on. Once it is
+  # up, add a TEI provider (http://embedder:80) and an embedding model in Admin › Models
+  # (https://sergohq.com/docs/search-backends/, "Search by meaning with a local model").
+  embedder:
+    profiles: [embedder]
+    # Hugging Face TEI. The client uses `/embed` and `/info`.
+    # The default is IBM's granite-embedding-small-english-r2 (English, 384 dims, no prefixes) in
+    # its ONNX export: TEI runs ONNX on its fast CPU backend, and the original repo has none.
+    # The export has no pooling config, so the line carries the model's pooling (`--pooling cls`).
+    # SEARCH_EMBED_ARGS replaces the whole line, so another model drops that flag and uses its own
+    # pooling config, e.g. `--model-id intfloat/multilingual-e5-small` for documents in several
+    # languages (Sergo fills in its prefixes `query: ` and `passage: ` when the model is added).
+    # TEI has no multi-arch tag (cpu-1.9 is amd64 only, cpu-arm64-1.9 is arm64 only). The build
+    # picks the one for the host through TARGETARCH: emulation would only be slow. BuildKit does
+    # not pull the stage that is not used. `$$` keeps compose from substituting the variable.
+    build:
+      dockerfile_inline: |
+        FROM ghcr.io/huggingface/text-embeddings-inference:cpu-1.9 AS tei-amd64
+        FROM ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-1.9 AS tei-arm64
+        FROM tei-$${TARGETARCH}
+    command: ${SEARCH_EMBED_ARGS:---model-id onnx-community/granite-embedding-small-english-r2-ONNX --pooling cls}
+    environment:
+      # The most inputs in one request. A worker sends all the chunks of a document at once.
+      MAX_CLIENT_BATCH_SIZE: ${SEARCH_EMBED_MAX_BATCH:-128}
+      # Also the longest input: longer ones are cut (`--auto-truncate` is on). A model that reads
+      # long inputs warms up with one of its full length (8,192 tokens for the default), which
+      # runs out of memory in 4g. Chunks are about 512 tokens.
+      MAX_BATCH_TOKENS: ${SEARCH_EMBED_MAX_TOKENS:-2048}
+    # An explicit limit. Without one, an OOM shakes the whole VM, and the indexer only reports that
+    # it could not connect to the embedder, which hides the cause. Killed here, it shows as exit
+    # 137. Measured after a batch of 128 chunks on an arm64 server: the default stays near 1GB and
+    # multilingual-e5-small at 1.7GB. On an M3 Pro e5 small stayed at 2.5GB and e5 base climbed to
+    # 4.7GB. For a base-size model, raise this to 6g or more, and give Docker Desktop that much
+    # memory too.
+    mem_limit: ${SEARCH_EMBED_MEM:-4g}
+    pids_limit: 512
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      # The model cache. The model is downloaded on the first start only (the default ≈ 200MB). On
+      # an air-gapped network, put a downloaded model directory here and pass its path (/data/...)
+      # as --model-id in SEARCH_EMBED_ARGS.
+      - models:/data
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:80/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      # healthy = ready to embed. The first start downloads the model, so it takes long.
+      start_period: 600s
+    ports:
+      - "127.0.0.1:8001:80"
+
+  # The OpenSearch backend. Start it with COMPOSE_PROFILES=opensearch in `.env`, then connect to
+  # http://opensearch:9200 in Admin › Search index. The API is not restarted
+  # (https://sergohq.com/docs/search-backends/, "OpenSearch").
+  # The official image, without plugins. Text is analyzed with sergo_search's default, english. For
+  # nori (Korean), switch to an image with the plugin in compose.override.yaml (same section of
+  # that page).
+  opensearch:
+    profiles: [opensearch]
+    image: opensearchproject/opensearch:3.7.0
+    environment:
+      discovery.type: single-node
+      # No authentication: the port is bound to 127.0.0.1 only, and the API calls it inside the
+      # compose network
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms${SEARCH_OPENSEARCH_HEAP:-512m} -Xmx${SEARCH_OPENSEARCH_HEAP:-512m}"
+    # The rest of the JVM comes on top of the heap: when raising the heap, raise this to more than
+    # twice the heap. Thread pools grow with the number of cores, so pids is generous.
+    mem_limit: ${SEARCH_OPENSEARCH_MEM:-2g}
+    pids_limit: 2048
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      - osdata:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    ports:
+      - "127.0.0.1:9200:9200"
+
+volumes:
+  pgdata:
+  originals:
+  secrets:  # the master key: if it is lost, every provider key has to be entered again
+  models:   # the embedding model cache: has to survive restarts
+  osdata:   # OpenSearch indexes: Rebuild in Admin › Search index builds them again from Postgres

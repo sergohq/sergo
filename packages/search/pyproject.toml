@@ -1,0 +1,50 @@
+[project]
+name = "sergo-search"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Sergo: builds, maintains and searches Postgres and OpenSearch indexes from index definitions"
+readme = "README.md"
+requires-python = ">=3.13"
+# The base install holds only the schema and chunk writes (tables, chunks), so a package that
+# only loads chunks can depend on it without the engine dependencies. Index build and search
+# come with the engine extra. Backends, the analyzer and the CLI each have their own extra
+dependencies = [
+  "sqlalchemy[asyncio]>=2.0",
+  "psycopg[binary]>=3.2",
+]
+
+[project.optional-dependencies]
+# Index build, search and sync on the Postgres backend, which needs no dependency of its own
+engine = [
+  "httpx>=0.27",
+  "tiktoken>=0.14.0",
+  "pydantic>=2.7",
+]
+opensearch = [
+  "sergo-search[engine]",
+  "opensearch-py[async]>=2.7",
+]
+# Pinned because the analyzer version is recorded in the index definition. Raising it stops
+# the definitions that recorded the old version
+kiwi = [
+  "sergo-search[engine]",
+  "kiwipiepy==0.24.0",
+]
+cli = [
+  "sergo-search[engine]",
+  "typer>=0.12",
+  "rich>=13",
+]
+
+[project.scripts]
+sergo-search = "sergo_search.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sergo_search"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

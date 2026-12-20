@@ -1,0 +1,250 @@
+/* The frame of the screens with a list and a details pane. It began in Drive, and the document,
+   search, keys and Admin screens use the same panel, which is why the class names start with
+   "drive". On the white panel only the rows are separated by lines; the rest is flat. Pieces used
+   by a single screen live here too, since they sit on this panel. What only Drive needs is in
+   screens/drive/drive.css. */
+.drive { position: relative; display: flex; width: 100%; min-width: 0; align-items: stretch; }
+
+/* Columns are dropped by the width of the list (a container query), which is what remains after
+   the Sidebar and the details pane, not by the window width. */
+.drive .list-pane {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; container: list / inline-size;
+}
+
+/* If the head wrapped, the list below would jump whenever the selection changes, so each line
+   is kept on one row. In a subfolder there are two lines, a small path line and the title line;
+   both fit in 56px, so the height stays the same. */
+.drive .list-head {
+  /* Left 40 = list padding 8 + checkbox column 32, so the title starts where the row lines
+     start. */
+  display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow: hidden;
+  height: 56px; padding: 0 12px 0 40px;
+}
+.drive .head-titles { min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+.drive .head-title-row { display: flex; align-items: center; min-width: 0; }
+/* The global .crumbs wraps. Here it stays on one line and truncates from the ancestors. */
+.drive .crumbs {
+  display: flex; align-items: center; gap: 0; flex-wrap: nowrap; min-width: 0; overflow: hidden;
+  font-size: 12.5px; line-height: 18px;
+}
+/* A middle crumb keeps room for at least "…" when it shrinks. At 0 the path would read as
+   broken. */
+.drive .crumbs > .crumb { display: flex; align-items: center; gap: 0; min-width: 32px; }
+/* The first crumb (My documents, Shared with me) and the parent folder stay; truncation starts
+   from the middle. */
+.drive .crumbs > .crumb:first-child, .drive .crumbs > .crumb:last-child { flex: none; max-width: 100%; }
+/* At narrow widths the parent folder must shrink too, or it would run under the New button. */
+@container list (max-width: 479px) { .drive .crumbs > .crumb:last-child { flex: 0 1 auto; min-width: 32px; } }
+.drive .crumbs .sep { flex: none; margin: 0 2px; color: var(--mantine-color-gray-5); }
+.drive .crumbs a {
+  display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--mantine-color-dimmed); cursor: pointer;
+  padding: 0 4px; border-radius: 4px;
+}
+/* Links have inner padding for the hover pill. The first crumb is pulled back by that much so
+   its text starts on the line. */
+.drive .crumbs > .crumb:first-child a { margin-left: -4px; }
+.drive .crumbs a:hover { background: var(--nav-hover); color: var(--mantine-color-text); }
+.drive .crumb-badge { flex: none; margin-left: 8px; }
+.drive .list-title {
+  margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 20px; font-weight: 500; line-height: 1.25; letter-spacing: -0.01em;
+}
+/* The only way to create anything on the screen, and the only filled button on the panel. */
+.drive .new-button { flex: none; font-weight: 600; padding-inline: 14px 18px; }
+/* The ✕ of the selection toolbar sits above the checkbox column: the button that clears the
+   selection lines up with the column that makes it. */
+.drive .sel-bar { flex: none; margin-left: -37px; }
+
+/* Left 8: 8 from the panel edge to the checkbox column + 4 inside the cell = 12. */
+.drive .list-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 20px 8px; }
+.drive .list-scroll .drive-table { width: 100%; table-layout: fixed; min-width: 0; }
+/* As the list narrows, Size goes first, then Uploaded, then Status. Only the name stays to the
+   end. The status is in the details pane as well. */
+@container list (max-width: 719px) { .drive-table .col-size { display: none; } }
+@container list (max-width: 599px) { .drive-table .col-uploaded { display: none; } }
+@container list (max-width: 479px) { .drive-table .col-status { display: none; } }
+.drive-table td, .drive-table th { overflow: hidden; border-color: var(--surface-border); }
+.drive-table thead th { font-size: 12px; color: var(--mantine-color-dimmed); }
+.drive-table .col-status, .drive-table .col-uploaded { text-align: center; }
+/* The pull used for left alignment has to be undone for the label to be centered. */
+.drive-table .col-status .th-sort, .drive-table .col-uploaded .th-sort { margin-left: 0; }
+/* Row lines start outside the checkbox column. Mantine draws them on the tr, so they are moved
+   to the cells. With the checkbox hanging in the margin outside the line, the left edge of the
+   list reads as the name column. This applies only to the document list (grid), which has a
+   checkbox column; in the Trash table the first column is the name. */
+.drive-table[role="grid"] tr { border-bottom: none; }
+.drive-table[role="grid"] tr > :not(:first-child) { border-bottom: 1px solid var(--surface-border); }
+.drive-table:not([role="grid"]) tbody tr:last-child td { border-bottom: 1px solid var(--surface-border); }
+/* Checkbox column 32 = 4 + checkbox 16 + 12, so the checkbox has 12 on both sides (to the panel
+   edge and to the row background). */
+.drive-table[role="grid"] tr > :first-child { padding-left: 4px; }
+
+/* Rows: hover is a faint gray and a selected row is light blue. The list opens items by double
+   click, and selectable text would flash on every open, so text selection is off on rows. */
+tr.drive-row { cursor: pointer; user-select: none; }
+/* Like the lines, the background skips the checkbox column. The column has to stay a margin
+   outside the row for the lines and the fill to have the same shape. */
+tr.drive-row:hover > :not(:first-child) { background: var(--row-hover); }
+tr.drive-row.checked > :not(:first-child),
+tr.drive-row.checked:hover > :not(:first-child) { background: var(--row-selected); }
+tr.drive-row:focus-visible { outline: 2px solid var(--mantine-color-accent-6); outline-offset: -2px; }
+/* Folders are a filled gray, one step lighter than the outlined file icons, to balance their
+   weight. */
+.drive .row-icon.folder-icon, .drive .folder-icon { color: var(--mantine-color-gray-6); }
+.drive .row-icon { color: var(--mantine-color-gray-7); flex: none; }
+
+/* The ⋮ button is always visible. */
+.drive .row-menu { color: var(--mantine-color-gray-7); }
+
+.drive .list-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 20px 10px 40px;
+}
+
+/* The details pane. It can be closed, and the list then takes the full width. */
+.details-pane {
+  flex: none; width: 320px; min-width: 0; overflow: auto;
+  box-sizing: border-box;
+  padding: 16px 16px 24px; border-left: 1px solid var(--surface-border);
+}
+/* The rule between sections runs to the edges of the pane. It has to cross the inner padding
+   (16) for the sections to read as separate. */
+.details-rule { margin: 16px -16px 0; }
+.details-section { padding-top: 16px; }
+
+
+/* One API key row. A click opens that key. Only a hover fill, like list rows. */
+.key-row {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 6px 8px; margin: 0 -8px; border-radius: 8px;
+  color: inherit; text-decoration: none;
+}
+/* When used as a button (the ledger rows in Users). The selector is doubled to win over the
+   padding reset of UnstyledButton. */
+.key-row.key-row { padding: 6px 8px; width: calc(100% + 16px); }
+.key-row:hover { background: var(--row-hover); }
+.key-row-static:hover { background: none; }
+.key-row:focus-visible { outline: 2px solid var(--mantine-color-accent-6); outline-offset: -2px; }
+.key-row-icon { flex: none; color: var(--mantine-color-gray-7); }
+.details-icon { flex: none; display: inline-flex; margin-top: 1px; color: var(--mantine-color-gray-7); }
+
+.drive .state-row td { border-bottom: none !important; }
+/* The empty-folder box has no cell padding, so it starts at the same x as the row lines and
+   the title. */
+.drive .state-row td + td { padding-inline: 0; }
+/* A thin scrollbar that is always visible when the pane overflows. The overlay scrollbar of
+   macOS shows only while scrolling, which hid that there was more below. No overflow, no bar. */
+.details-pane::-webkit-scrollbar { width: 8px; }
+.details-pane::-webkit-scrollbar-thumb {
+  background: var(--mantine-color-gray-4); border-radius: 4px; border: 2px solid var(--surface-panel);
+}
+.details-pane::-webkit-scrollbar-thumb:hover { background: var(--mantine-color-gray-5); }
+.details-pane::-webkit-scrollbar-track { background: transparent; }
+@media (max-width: 1200px) { .details-pane { width: 280px; } }
+/* At phone width there is no room beside the list. The pane covers the list, and closing it
+   leaves the list as it was. */
+@media (max-width: 639px) {
+  .details-pane {
+    position: absolute; inset: 0; width: auto; z-index: 3;
+    background: var(--surface-panel); border-left: none;
+  }
+}
+
+/* API keys: two lists on the same panel as Drive. The list names start at the same x as the
+   title (40 = padding 8 + checkbox column 32). */
+.drive .list-section {
+  margin: 16px 0 2px 32px; font-size: 13px; font-weight: 600; color: var(--mantine-color-dimmed);
+}
+.drive .list-section:first-child { margin-top: 4px; }
+.drive .list-note { margin: 8px 0 8px 32px; }
+@container list (max-width: 599px) { .keys-table .col-keys { display: none; } }
+@container list (max-width: 479px) { .keys-table .col-used { display: none; } }
+@container list (max-width: 399px) { .keys-table .col-reads { display: none; } }
+/* Admin › All keys: the filter row under the head. The left 40 matches list-head, so it starts
+   under the title. */
+.drive .keys-toolbar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 12px 8px 40px;
+}
+.drive .keys-toolbar .keys-filter { flex: 0 1 220px; min-width: 140px; margin-left: auto; }
+@container list (max-width: 559px) { .keys-table .col-owner { display: none; } }
+/* Audit: the target is the longest and most useful column, so it stays to the end. Who goes
+   first, then When. */
+@container list (max-width: 859px) { .audit-table .col-who { display: none; } }
+@container list (max-width: 659px) { .audit-table .col-when { display: none; } }
+/* What an agent key can read. The list can be long, so its height is capped. */
+.reads-box {
+  /* 4 rows (row height ≈ 30) + padding. More than that scrolls inside the box. */
+  display: flex; flex-direction: column; gap: 0; max-height: 128px; overflow: auto;
+  padding: 4px 8px; border: 1px solid var(--surface-border); border-radius: 8px;
+}
+/* Rows are like key-row (filled on hover), without the negative margin, since they are
+   inside a box. */
+.reads-box .key-row { margin: 0; padding: 5px 6px; }
+/* Always show the scrollbar on overflow. With the overlay scrollbar of macOS, visible only
+   while scrolling, the 4 rows read as the whole list. */
+.reads-box::-webkit-scrollbar { width: 8px; }
+.reads-box::-webkit-scrollbar-thumb {
+  background: var(--mantine-color-gray-4); border-radius: 4px; border: 2px solid var(--surface-panel);
+}
+.reads-box::-webkit-scrollbar-thumb:hover { background: var(--mantine-color-gray-5); }
+.reads-box::-webkit-scrollbar-track { background: transparent; }
+.reads-box .reads-plain { padding: 5px 6px; color: var(--mantine-color-dimmed); }
+
+/* How to use keys: the link at the bottom of the details pane. No color; the underline marks
+   it as a link. */
+.usage-link { display: inline-flex; align-items: center; gap: 6px; }
+/* The underline itself is set with the td prop of Text: Mantine's Text overrides
+   text-decoration. */
+.usage-link-title { text-underline-offset: 3px; }
+.usage-link:hover .usage-link-title { text-decoration-thickness: 2px; }
+.usage-link:focus-visible { outline: 2px solid var(--mantine-color-accent-6); outline-offset: 2px; border-radius: 4px; }
+
+/* Search: each result row has two or three lines of the passage. Query terms get a pale accent
+   instead of a highlighter color, so many matches per row stay quiet. */
+.search-table td { vertical-align: top; }
+.result-snippet {
+  color: var(--mantine-color-dimmed); line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.drive mark, .details-pane mark {
+  background: color-mix(in srgb, var(--mantine-color-accent-3) 45%, transparent);
+  color: var(--mantine-color-text); border-radius: 3px; padding: 0 1px;
+}
+.passage-full {
+  white-space: pre-wrap; line-height: 1.6; max-height: 320px; overflow: auto;
+  padding: 8px 10px; border: 1px solid var(--surface-border); border-radius: 8px;
+}
+.passage-pick { width: 100%; border: 0; background: none; cursor: pointer; gap: 8px; }
+.passage-pick.on { background: var(--row-selected); }
+
+/* Admin › Models: the provider kind cards. They are also used in the model dialog (a portal),
+   so the rule is outside .drive. The selector is doubled to win over the border reset of
+   UnstyledButton. */
+.kind-card.kind-card {
+  display: flex; flex-direction: column; padding: 12px 14px; border: 1px solid var(--mantine-color-default-border);
+  border-radius: 12px; background: var(--mantine-color-body);
+}
+.kind-card.kind-card:hover { border-color: var(--mantine-color-blue-4); background: var(--mantine-color-default-hover); }
+
+/* An open document: the head is like the list head, with the file icon before the title and
+   the status after it. The action button takes the place of New. */
+.drive .doc-title-icon { flex: none; display: inline-flex; margin-right: 8px; }
+.drive .head-action { flex: none; }
+/* Icon only when narrow: the title (the file name) must be the first thing read here. */
+@container list (max-width: 559px) {
+  .drive .head-action-label { display: none; }
+  .drive .head-action { padding-inline: 10px; }
+  .drive .head-action .mantine-Button-section { margin: 0; }
+  .drive .doc-status { display: none; }
+}
+/* A one-line failure or rejection notice, on the panel, starting at the same x as the title. */
+.drive .doc-banner { flex: none; padding: 0 16px 8px 40px; }
+
+/* Account: sections in a single column. The left edge is at the same x as the title (40 = list
+   padding 8 + 32), and the width stops at a readable measure. The rules between sections are
+   like those of the details pane (.details-rule) but do not extend past the padding, since
+   they are inside the panel. */
+.drive .account-body { max-width: 640px; padding: 0 0 24px 32px; }
+.drive .account-body .details-rule { margin: 20px 0 0; }
+.drive .account-body .details-section { padding-top: 20px; }

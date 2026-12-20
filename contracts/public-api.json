@@ -1,0 +1,2662 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Sergo HTTP API",
+    "version": "0.1.0",
+    "description": "The HTTP API of a Sergo install. Call it with an agent key or a personal key, made under **Agent keys** in the console. Agent keys also work over MCP.\n\n## Address\n\nPaths start at the address of your console: `https://sergo.example.com/v1/search`.\n\n## Keys\n\nSend the key with every call, in the `Authorization` header:\n\n```\nAuthorization: Bearer sgk_s_…\n```\n\n- An agent key (`sgk_s_…`) reads the folders and files it was given.\n- A personal key reads what its owner can read. `sgk_u_…` only reads; `sgk_uw_…` can also upload.\n\nA call sees only what its key can read. Anything else answers 404, the same as something that doesn't exist.\n\n## Who is asking\n\nIf your agent answers other people, add `X-Sergo-End-User: <their name or id>`. It is written to the audit log and changes nothing else.\n\n## Errors\n\nErrors are JSON with a `code` and a `message`:\n\n```json\n{\"code\": \"unknown_key\", \"message\": \"No such key\"}\n```\n\n| Status | Meaning |\n|---|---|\n| 401 | The key is wrong, was revoked, or is an old value that has stopped working. |\n| 404 | It doesn't exist, or the key can't read it. |\n| 413 | The file is over the upload limit, or its owner's storage is full. |\n| 422 | The request is wrong. `code` says how, such as `read_only_key` or `invalid_request`. |\n| 429 | Too many requests. Wait the number of seconds in `Retry-After`. |\n\nBranch on `code`, not on `message`: the wording of a message can change.\n"
+  },
+  "servers": [
+    {
+      "url": "https://sergo.example.com",
+      "description": "Your Sergo install"
+    }
+  ],
+  "security": [
+    {
+      "key": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Search",
+      "description": "Search inside the documents the key can read."
+    },
+    {
+      "name": "Documents",
+      "description": "List documents and read their text, pages and files."
+    },
+    {
+      "name": "Upload",
+      "description": "Upload files with a personal key that can write, and pick how they are processed."
+    },
+    {
+      "name": "Account",
+      "description": "Who the key belongs to, and how much storage its owner uses."
+    }
+  ],
+  "paths": {
+    "/v1/search": {
+      "post": {
+        "tags": [
+          "Search"
+        ],
+        "summary": "Search documents",
+        "description": "Searches the text of the documents the key can read, and the file names. Returns the best passage of each document, best first, with up to 3 more passages of the same document. Each passage has its page, and its heading: the section heading in Word files, the slide title in PowerPoint files. `next_offset` says where the next page starts when there are more.\n\nOnly processed documents are searched — see `indexed` on a document.",
+        "operationId": "search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is wrong — `code` says how",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "List documents",
+        "description": "The documents the key can read, newest first.",
+        "operationId": "list-documents",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the documents directly in this folder",
+              "title": "Folder Id"
+            },
+            "description": "Only the documents directly in this folder"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is wrong — `code` says how",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Upload"
+        ],
+        "summary": "Upload a document",
+        "description": "Upload one file as form data. Needs a personal key that can write (`sgk_uw_…`); other keys get 422 `read_only_key`.\n\nWithout `preset_id` the file waits as Not processed until someone picks a preset in the console. With `preset_id` it is processed as it arrives. If a language model reads it, also send `model_id` and `max_credits`: the file waits for its page count and is processed only if the estimate fits — `deferred_approval` says what happened.\n\nIf the name is taken in the folder, it gets a number, such as `Budget (1).pdf`.",
+        "operationId": "upload-document",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadDocumentForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is over the upload limit, or its owner's storage is full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is wrong — `code` says how",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents/{document_id}": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Get a document",
+        "description": "Its name, folder, size, pages and processing status. Search finds it when `indexed` is true.",
+        "operationId": "get-document",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents/{document_id}/chunks": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Read the text",
+        "description": "The chunks that start on one page, in order — the text search looks in. To read the whole document, go page by page up to `page_count`.",
+        "operationId": "document-chunks",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "Page number, from 1. Files without pages of their own have estimated pages",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number, from 1. Files without pages of their own have estimated pages"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chunks"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is wrong — `code` says how",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents/{document_id}/pages/{page}": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Get a page",
+        "description": "One page as a PNG picture, or as a one-page PDF. Works for PDFs and for Office files with a PDF copy. The `X-Page-Count` header gives the number of pages.\n\n404 `page_view_pending` while the PDF copy is being made, 404 `no_page_view` when the file has none, 422 `page_out_of_range` past the last page.",
+        "operationId": "get-page",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Page number, from 1",
+              "title": "Page"
+            },
+            "description": "Page number, from 1"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "`png` for a picture, `pdf` for a one-page PDF",
+              "default": "png",
+              "title": "Format"
+            },
+            "description": "`png` for a picture, `pdf` for a one-page PDF"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "image/png": {},
+              "application/pdf": {}
+            },
+            "headers": {
+              "X-Page-Count": {
+                "description": "Pages in the document",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is wrong — `code` says how",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents/{document_id}/original": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Download the original",
+        "description": "The file as it was uploaded. A PDF, a picture (PNG, JPEG, GIF, WebP) or a plain text file comes with its type, to show in place. Anything else, HTML and SVG included, comes as `application/octet-stream` with `Content-Disposition: attachment`, to save.",
+        "operationId": "get-original",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents/{document_id}/renditions/{format}": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Check the PDF copy",
+        "description": "Whether an Office file has a PDF copy yet. Page pictures use it, and its pages are the page numbers of the chunks. `format` is `pdf`.",
+        "operationId": "get-rendition",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rendition"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents/{document_id}/renditions/{format}/file": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Download the PDF copy",
+        "description": "The PDF copy of an Office file. 404 while there is none. `format` is `pdf`.",
+        "operationId": "get-rendition-file",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF copy",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents/{document_id}/managers": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "List managers",
+        "description": "Who can manage the document: its owner first, then people it was shared with, then people who manage a folder above it.",
+        "operationId": "document-managers-list",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagerList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/presets": {
+      "get": {
+        "tags": [
+          "Upload"
+        ],
+        "summary": "List presets",
+        "description": "The processing presets the key's owner can use, and what each does with each file type. Send an `id` as `preset_id` when you upload. Personal keys only.",
+        "operationId": "list-presets",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "tags": [
+          "Upload"
+        ],
+        "summary": "List models",
+        "description": "The language models that presets can use, with their prices and the tokens per page they are expected to use. Send an `id` as `model_id` when you upload a file a model reads. Personal keys only.",
+        "operationId": "list-models",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiModelList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Who is calling",
+        "description": "The key you called with: its type, its access and, for an agent key, its name. A quick way to check that a key works.",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/storage": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Storage use",
+        "description": "How much the key's owner has uploaded, and the limits that apply. Personal keys only — an agent key gets 404.",
+        "operationId": "my-storage",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageUse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is wrong, was revoked, or is an old value that has stopped working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It doesn't exist, or the key can't read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — wait the number of seconds in `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error — `code` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AiModel": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "What to send as `model_id`"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "external": {
+            "type": "boolean",
+            "title": "External",
+            "description": "Pages are sent to a provider outside this install"
+          },
+          "vision": {
+            "type": "boolean",
+            "title": "Vision",
+            "description": "It can read page pictures"
+          },
+          "input_price": {
+            "type": "number",
+            "title": "Input Price",
+            "description": "Credits per million input tokens"
+          },
+          "output_price": {
+            "type": "number",
+            "title": "Output Price",
+            "description": "Credits per million output tokens"
+          },
+          "estimates": {
+            "items": {
+              "$ref": "#/components/schemas/ModelEstimate"
+            },
+            "type": "array",
+            "title": "Estimates",
+            "description": "Tokens per page it is expected to use, for each processor that calls a model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "provider",
+          "external",
+          "vision",
+          "input_price",
+          "output_price",
+          "estimates"
+        ],
+        "title": "AiModel"
+      },
+      "AiModelList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AiModel"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "default_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Id",
+            "description": "The model an admin made the default"
+          },
+          "last_used_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used Id",
+            "description": "The model this person used last"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "default_id",
+          "last_used_id"
+        ],
+        "title": "AiModelList"
+      },
+      "UploadDocumentForm": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "The file"
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id",
+            "description": "The folder to put it in, which the key's owner must manage. Without it, the file goes to their My documents"
+          },
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id",
+            "description": "Process it with this preset as it arrives — see List presets"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id",
+            "description": "When the preset reads this file with a language model: which model — see List models"
+          },
+          "max_credits": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Credits",
+            "description": "With `model_id`: the most this file may cost, in credits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "UploadDocumentForm"
+      },
+      "ChunkItem": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq",
+            "description": "Its place in the document, from 0"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page",
+            "description": "The page it starts on"
+          },
+          "char_count": {
+            "type": "integer",
+            "title": "Char Count"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The text, in Markdown"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading",
+            "description": "The heading of its section in Word files, or the slide title in PowerPoint files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "page",
+          "char_count",
+          "text",
+          "heading"
+        ],
+        "title": "ChunkItem"
+      },
+      "Chunks": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "The page these chunks start on"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          },
+          "chunk_count": {
+            "type": "integer",
+            "title": "Chunk Count",
+            "description": "Chunks in the whole document"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "description": "Chunks before this page"
+          },
+          "pages_to_view": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pages To View",
+            "description": "Pages whose text may miss a figure, chart or table",
+            "default": []
+          },
+          "pages_estimated": {
+            "type": "boolean",
+            "title": "Pages Estimated",
+            "description": "The page numbers are estimates",
+            "default": false
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "page_count",
+          "chunk_count",
+          "offset",
+          "pages_to_view",
+          "pages_estimated",
+          "items"
+        ],
+        "title": "Chunks"
+      },
+      "DeferredApproval": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "measuring",
+              "rejected"
+            ],
+            "title": "Status",
+            "description": "`measuring`: waiting for a page count before it starts. `rejected`: it was not processed"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why it was not processed, such as an estimate over `max_credits`"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate",
+            "description": "The estimated cost, once the pages are counted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "reason",
+          "estimate"
+        ],
+        "title": "DeferredApproval"
+      },
+      "Document": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The file name, with its extension"
+          },
+          "folder_id": {
+            "type": "string",
+            "title": "Folder Id",
+            "description": "The folder it is in"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format",
+            "description": "The file type processing sees, such as `pdf` or `docx`"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes",
+            "description": "The size of the original"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count",
+            "description": "Pages of the PDF, or of the PDF copy of an Office file"
+          },
+          "pages_estimated": {
+            "type": "boolean",
+            "title": "Pages Estimated",
+            "description": "The page numbers are estimates, for a file without pages of its own",
+            "default": false
+          },
+          "chunk_count": {
+            "type": "integer",
+            "title": "Chunk Count",
+            "description": "How many chunks of text processing made"
+          },
+          "indexed": {
+            "type": "boolean",
+            "title": "Indexed",
+            "description": "All its chunks are in the search index"
+          },
+          "pages_to_view": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pages To View",
+            "description": "Pages whose text may miss a figure, chart or table — worth looking at as a picture",
+            "default": []
+          },
+          "processing": {
+            "$ref": "#/components/schemas/Processing"
+          },
+          "deferred_approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeferredApproval"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a file uploaded with `preset_id` that a model reads: whether it started"
+          },
+          "shared_with": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "type": "array",
+            "title": "Shared With",
+            "description": "People this file was shared with on its own",
+            "default": []
+          },
+          "uploaded_by": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "uploaded_at": {
+            "type": "string",
+            "title": "Uploaded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "folder_id",
+          "format",
+          "size_bytes",
+          "page_count",
+          "pages_estimated",
+          "chunk_count",
+          "indexed",
+          "pages_to_view",
+          "processing",
+          "deferred_approval",
+          "shared_with",
+          "uploaded_by",
+          "uploaded_at"
+        ],
+        "title": "Document",
+        "examples": [
+          {
+            "chunk_count": 14,
+            "folder_id": "Hn3pX7cR",
+            "format": "pdf",
+            "id": "4kTq8Wmz",
+            "indexed": true,
+            "name": "Leave policy.pdf",
+            "page_count": 12,
+            "pages_estimated": false,
+            "pages_to_view": [
+              5
+            ],
+            "processing": {
+              "changed_at": "2026-11-02T09:14:03+00:00",
+              "preset": {
+                "id": "basic",
+                "name": "Basic"
+              },
+              "processor": {
+                "id": "read-pdf.pypdfium2",
+                "name": "PDF text layer"
+              },
+              "stalled": false,
+              "status": "done",
+              "warnings": []
+            },
+            "shared_with": [],
+            "size_bytes": 482113,
+            "uploaded_at": "2026-11-02T09:13:51+00:00",
+            "uploaded_by": {
+              "name": "Ava Bennett",
+              "username": "ava-hr"
+            }
+          }
+        ]
+      },
+      "DocumentList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Document"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "DocumentList"
+      },
+      "Error": {
+        "properties": {
+          "code": {
+            "description": "A stable name for what went wrong, such as `not_found` or `read_only_key`. Branch on this, not on the message",
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "description": "One line for a person: what went wrong and who can do what about it",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Error",
+        "type": "object"
+      },
+      "KeyIdentity": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "personal"
+            ],
+            "title": "Type",
+            "description": "An agent key or a personal key"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read",
+              "read_write"
+            ],
+            "title": "Access",
+            "description": "`read_write` can also upload"
+          },
+          "masked": {
+            "type": "string",
+            "title": "Masked",
+            "description": "The key with most of it hidden, as the console shows it"
+          },
+          "agent_key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an agent key, its id and name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "access",
+          "masked",
+          "agent_key"
+        ],
+        "title": "KeyIdentity"
+      },
+      "Manager": {
+        "properties": {
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username",
+            "description": "The person's username — it may be an email address. Null when you call with a key: keys see people's names only"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "inherited_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The folder above that this person manages, when their access comes from there"
+          },
+          "owner": {
+            "type": "boolean",
+            "title": "Owner",
+            "description": "Whether this is the owner — the person whose My documents it is in",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "name",
+          "inherited_from",
+          "owner"
+        ],
+        "title": "Manager"
+      },
+      "ManagerList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Manager"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ManagerList"
+      },
+      "Me": {
+        "properties": {
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicUser"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person, when called from a console session"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeyIdentity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The key, when called with a key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "key"
+        ],
+        "title": "Me"
+      },
+      "ModelEstimate": {
+        "properties": {
+          "processor_id": {
+            "type": "string",
+            "title": "Processor Id"
+          },
+          "input_tokens_per_page": {
+            "type": "integer",
+            "title": "Input Tokens Per Page"
+          },
+          "output_tokens_per_page": {
+            "type": "integer",
+            "title": "Output Tokens Per Page"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "manual",
+              "default",
+              "none"
+            ],
+            "title": "Source",
+            "description": "`observed`: the average of pages read lately. `manual`: set by an admin. `default`: the processor's default",
+            "default": "none"
+          },
+          "sample_count": {
+            "type": "integer",
+            "title": "Sample Count",
+            "description": "Pages read so far that the average could use",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "processor_id",
+          "input_tokens_per_page",
+          "output_tokens_per_page",
+          "source",
+          "sample_count"
+        ],
+        "title": "ModelEstimate"
+      },
+      "PersonRef": {
+        "properties": {
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username",
+            "description": "The person's username — it may be an email address. Null when you call with a key: keys see people's names only"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The person's display name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "name"
+        ],
+        "title": "PersonRef"
+      },
+      "Preset": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "What to send as `preset_id`, such as `basic`"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "admins",
+              "all"
+            ],
+            "title": "Availability",
+            "description": "`admins` when only admins can use it"
+          },
+          "uses_model": {
+            "type": "boolean",
+            "title": "Uses Model",
+            "description": "Some file types are read by a language model, for credits"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            },
+            "type": "array",
+            "title": "Rules",
+            "description": "What it does with each file type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "availability",
+          "uses_model",
+          "rules"
+        ],
+        "title": "Preset"
+      },
+      "PresetList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Preset"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "last_used_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used Id",
+            "description": "The preset this person used last, if it is still available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "last_used_id"
+        ],
+        "title": "PresetList"
+      },
+      "Processing": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "description": "`none` (never processed: Not processed), `queued`, `running`, `done` or `failed`"
+          },
+          "waiting_for": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "conversion",
+                  "turn",
+                  "retry"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting For",
+            "description": "When queued, what it waits for: its PDF copy, its turn, or the time to try again"
+          },
+          "stalled": {
+            "type": "boolean",
+            "title": "Stalled",
+            "description": "No processor for this is running — it carries on when one starts",
+            "default": false
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At",
+            "description": "When it tries again, after a failure that may pass"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The preset of the latest processing"
+          },
+          "processor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The processor that read the file"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Why it failed, or why it is trying again"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Things to know, such as pages with no text"
+          },
+          "changed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At",
+            "description": "When the status last changed"
+          },
+          "rendition_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rendition Format",
+            "description": "`pdf` when it read the PDF copy of an Office file, null when it read the original"
+          },
+          "done_page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done Page Count",
+            "description": "While a model reads page by page, how many pages it has read"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "waiting_for",
+          "stalled",
+          "retry_at",
+          "preset",
+          "processor",
+          "error",
+          "warnings",
+          "changed_at",
+          "rendition_format",
+          "done_page_count"
+        ],
+        "title": "Processing"
+      },
+      "PublicUser": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "The username — it may be an email address"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The display name"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "admin"
+            ],
+            "title": "Role"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "A job title an admin set, if any"
+          },
+          "password_change_required": {
+            "type": "boolean",
+            "title": "Password Change Required",
+            "description": "Signed in with a password someone else set — only the console can continue",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "name",
+          "role",
+          "title",
+          "password_change_required"
+        ],
+        "title": "PublicUser"
+      },
+      "Ref": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Its name, or null if it was deleted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Ref"
+      },
+      "Rendition": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "description": "`done` when the copy is ready; `none` when there is none"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why there is no copy, when it failed"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "reason",
+          "page_count"
+        ],
+        "title": "Rendition"
+      },
+      "Rule": {
+        "properties": {
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Formats",
+            "description": "File types, such as `docx`"
+          },
+          "read_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read As",
+            "description": "`pdf` when it reads the PDF copy, null when it reads the original"
+          },
+          "processor": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "uses_model": {
+            "type": "boolean",
+            "title": "Uses Model",
+            "description": "A language model reads these files, for credits"
+          },
+          "options": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Options",
+            "description": "Options set on top of the processor's defaults"
+          },
+          "missing": {
+            "type": "boolean",
+            "title": "Missing",
+            "description": "The processor has never started — files wait until it does"
+          },
+          "not_running": {
+            "type": "boolean",
+            "title": "Not Running",
+            "description": "The processor is not running now — files wait until it is"
+          }
+        },
+        "type": "object",
+        "required": [
+          "formats",
+          "read_as",
+          "processor",
+          "uses_model",
+          "options",
+          "missing",
+          "not_running"
+        ],
+        "title": "Rule"
+      },
+      "SearchDocument": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "folder_path": {
+            "type": "string",
+            "title": "Folder Path",
+            "description": "Its folder, starting with the owner's name: `Ava Bennett's documents/Handbook`"
+          },
+          "pages_estimated": {
+            "type": "boolean",
+            "title": "Pages Estimated",
+            "description": "`page` is an estimate, for a file without pages of its own",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "folder_path",
+          "pages_estimated"
+        ],
+        "title": "SearchDocument"
+      },
+      "SearchFilter": {
+        "properties": {
+          "folder_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Folder Ids",
+            "description": "Only these folders, and the folders inside them",
+            "default": []
+          },
+          "document_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Document Ids",
+            "description": "Only these documents",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "SearchFilter"
+      },
+      "SearchPassage": {
+        "properties": {
+          "chunk_id": {
+            "type": "string",
+            "title": "Chunk Id"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt",
+            "description": "The passage that matched"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page",
+            "description": "The page it is on"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading",
+            "description": "The heading of its section in Word files, or the slide title in PowerPoint files"
+          },
+          "view_page_may_help": {
+            "type": "boolean",
+            "title": "View Page May Help",
+            "description": "Its page may hold a figure, chart or table that the text misses — viewing the page may help",
+            "default": false
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Scores",
+            "description": "`score` sets the order — only the order matters, not the number. `lexical_rank` and `dense_rank` are its place by keywords and by meaning, when it was found that way. Other keys depend on the index"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chunk_id",
+          "excerpt",
+          "page",
+          "heading",
+          "view_page_may_help",
+          "scores"
+        ],
+        "title": "SearchPassage"
+      },
+      "SearchRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query",
+            "description": "What to look for — plain words or a question"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "description": "How many documents to return, up to 50",
+            "default": 10
+          },
+          "offset": {
+            "type": "integer",
+            "maximum": 150.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "description": "Skip this many documents — `next_offset` from the last response gives the next page",
+            "default": 0
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchFilter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Narrow the search. It can't reach past what the key can read"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "SearchRequest"
+      },
+      "SearchResponse": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "One per document, best first"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset",
+            "description": "Pass as `offset` for the next page — null when there are no more"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SearchStep"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "What the search did, for people to read"
+          },
+          "warnings": {
+            "items": {
+              "type": "string",
+              "const": "filter_outside_scope"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "`filter_outside_scope`: the filter names nothing the caller can read, so nothing was searched",
+            "default": []
+          },
+          "modes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "lexical",
+                "dense"
+              ]
+            },
+            "type": "array",
+            "title": "Modes",
+            "description": "How it searched: by keywords, and by meaning when the install has an embedding model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "results",
+          "next_offset",
+          "steps",
+          "warnings",
+          "modes"
+        ],
+        "title": "SearchResponse",
+        "examples": [
+          {
+            "modes": [
+              "lexical"
+            ],
+            "results": [
+              {
+                "chunk_id": "9fHc2RxN",
+                "document": {
+                  "folder_path": "Ava Bennett's documents/Handbook",
+                  "id": "4kTq8Wmz",
+                  "name": "Leave policy.pdf",
+                  "pages_estimated": false
+                },
+                "excerpt": "Unused annual leave carries over to the next year, up to five days.",
+                "page": 4,
+                "passages": [
+                  {
+                    "chunk_id": "Bv7Lq3Ps",
+                    "excerpt": "Table 2 shows the carry-over limits by grade.",
+                    "page": 5,
+                    "scores": {
+                      "lexical_rank": 3,
+                      "score": 0.61
+                    },
+                    "view_page_may_help": true
+                  }
+                ],
+                "scores": {
+                  "lexical_rank": 1,
+                  "score": 0.94
+                },
+                "view_page_may_help": false
+              }
+            ],
+            "steps": [
+              {
+                "detail": "key scope — 2 folders (including children)",
+                "name": "Scope"
+              },
+              {
+                "detail": "default (postgres)",
+                "name": "Index"
+              },
+              {
+                "detail": "12 passages by keywords",
+                "name": "Matched"
+              }
+            ],
+            "warnings": []
+          }
+        ]
+      },
+      "SearchResult": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/SearchDocument"
+          },
+          "chunk_id": {
+            "type": "string",
+            "title": "Chunk Id",
+            "description": "The id of this document's best passage"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt",
+            "description": "The passage that matched"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page",
+            "description": "The page it is on"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading",
+            "description": "The heading of its section in Word files, or the slide title in PowerPoint files"
+          },
+          "view_page_may_help": {
+            "type": "boolean",
+            "title": "View Page May Help",
+            "description": "Its page may hold a figure, chart or table that the text misses — viewing the page may help",
+            "default": false
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Scores",
+            "description": "`score` sets the order — only the order matters, not the number. `lexical_rank` and `dense_rank` are its place by keywords and by meaning, when it was found that way. Other keys depend on the index"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/SearchPassage"
+            },
+            "type": "array",
+            "title": "Passages",
+            "description": "Up to 3 more passages of the same document that ranked, best first",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "chunk_id",
+          "excerpt",
+          "page",
+          "heading",
+          "view_page_may_help",
+          "scores",
+          "passages"
+        ],
+        "title": "SearchResult"
+      },
+      "SearchStep": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "detail"
+        ],
+        "title": "SearchStep"
+      },
+      "StorageUse": {
+        "properties": {
+          "used_bytes": {
+            "type": "integer",
+            "title": "Used Bytes",
+            "description": "The size of the originals this person uploaded, files in Trash included"
+          },
+          "limit_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Bytes",
+            "description": "How much their uploads may add up to, or null for no limit"
+          },
+          "max_file_bytes": {
+            "type": "integer",
+            "title": "Max File Bytes",
+            "description": "The largest file one upload may be"
+          }
+        },
+        "type": "object",
+        "required": [
+          "used_bytes",
+          "limit_bytes",
+          "max_file_bytes"
+        ],
+        "title": "StorageUse"
+      }
+    },
+    "securitySchemes": {
+      "key": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "An agent key (`sgk_s_…`) or a personal key (`sgk_u_…`, `sgk_uw_…`)"
+      }
+    }
+  }
+}

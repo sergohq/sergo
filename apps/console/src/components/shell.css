@@ -1,0 +1,153 @@
+/* Shell: two columns. The Sidebar on the left, the top strip and the body on the right.
+   Below 1100px the Sidebar collapses to a rail (68), lists drop columns and the details pane
+   starts closed, so everything fits down to phone width (320 and up) without horizontal
+   scrolling. A table that overflows scrolls inside the body panel. */
+.shell {
+  display: flex; height: 100vh; min-width: 320px;
+  background: var(--surface-page);
+}
+
+/* ── Sidebar ── */
+/* The Sidebar sets its width in a style attribute (it is resized by dragging). position is the
+   anchor for the handle on the right edge. */
+.sidebar {
+  position: relative; flex: none; width: 240px; min-height: 0;
+  display: flex; flex-direction: column;
+  padding: 0 12px 12px;
+}
+/* The same height as .topstrip: the logo text and the search box must share a line for the two
+   columns to read as one strip. The bottom margin puts the first entry (My documents) level
+   with the title row of the body panel. */
+.sidebar .brand-row {
+  flex: none; display: flex; align-items: center; gap: 4px; height: 64px; margin-bottom: 11px;
+}
+/* Left 15px puts the center of the logo mark in line with the center of the menu icons below
+   (18px icons indented 16px). The mark is 2px wider, hence 15 and not 16. When collapsed both
+   are centered in a 44px cell and line up by themselves. */
+.sidebar .brand {
+  flex: 1; min-width: 0; display: flex; align-items: center; height: 44px; padding: 0 6px 0 15px;
+  color: var(--mantine-color-text); text-decoration: none;
+  border-radius: var(--control-radius);
+}
+/* Collapse and expand sit at the bottom, after all the navigation. They are needed only at the
+   moment of use, so they are faint until hovered. */
+.sidebar .side-foot { flex: none; padding-top: 8px; }
+.sidebar .side-foot .side-item { color: var(--mantine-color-gray-7); }
+.sidebar .side-foot .side-item:hover { color: var(--mantine-color-text); }
+.sidebar .brand:focus-visible { outline: 2px solid var(--mantine-color-accent-6); outline-offset: 3px; }
+
+.side-nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; }
+.side-tree { margin-bottom: 1px; }
+.side-item {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  height: 32px; padding: 0 12px 0 16px; border-radius: 16px;
+  font-size: 14px; color: var(--mantine-color-text); text-decoration: none;
+  white-space: nowrap;
+}
+.side-item:hover { background: var(--nav-hover); }
+.side-item.active { background: var(--nav-selected); color: var(--nav-selected-text); font-weight: 500; }
+.side-item:focus-visible { outline: 2px solid var(--mantine-color-accent-6); outline-offset: -2px; }
+/* In the folder tree the li takes focus and the row (.node) is inside it. The outline goes on
+   the row. */
+.mantine-Tree-node:focus-visible { outline: none; }
+.mantine-Tree-node:focus-visible > .node { outline: 2px solid var(--mantine-color-accent-6); outline-offset: -2px; }
+.side-icon { flex: none; color: var(--mantine-color-gray-7); }
+.side-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.side-item.active .side-icon { color: var(--nav-selected-text); }
+.side-caret { margin-left: auto; color: var(--mantine-color-gray-6); transition: transform 120ms ease; }
+.side-group-items { display: flex; flex-direction: column; gap: 1px; }
+.side-group-items .side-item { padding-left: 46px; }
+/* The rule between Admin groups. It starts at the text of the entries, to show that they belong
+   under Admin. The width of the selectable rows is unchanged. */
+.side-section { display: flex; flex-direction: column; gap: 1px; }
+.side-section-rule {
+  border: 0; border-top: 1px solid var(--mantine-color-gray-3); margin: 6px 12px 6px 46px;
+}
+/* Between groups: My documents, Shared and Trash / API keys / Admin. Spacing alone left it
+   unclear where a group ends, so there is a line. Both boundaries weigh the same, so the
+   spacing is the same too. */
+.side-divider {
+  flex: none; height: 0; margin: 10px 12px 10px 16px;
+  border: 0; border-top: 1px solid var(--surface-border);
+}
+
+/* ── Resize by dragging: a thin strip across the panel edge. Text selection and the cursor
+   are locked while dragging ── */
+.sidebar-resizer {
+  position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; z-index: 2;
+  cursor: col-resize; touch-action: none;
+}
+.sidebar-resizer::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px;
+  background: transparent; transition: background 120ms;
+}
+.sidebar-resizer:hover::after, .sidebar-resizer:focus-visible::after,
+body.resizing-sidebar .sidebar-resizer::after { background: var(--mantine-color-accent-4); }
+.sidebar-resizer:focus-visible { outline: none; }
+body.resizing-sidebar { cursor: col-resize; user-select: none; }
+
+/* ── The collapsed rail: icons only. Labels are tooltips, and Admin opens as a menu to the
+   right ── */
+.sidebar.collapsed { width: 68px; }
+.sidebar.collapsed .brand { flex: none; width: 44px; justify-content: center; padding: 0; }
+.sidebar.collapsed .side-item { width: 44px; height: 36px; padding: 0; justify-content: center; }
+.sidebar.collapsed .side-label { display: none; }
+.sidebar.collapsed .side-divider { margin-inline: 8px; }
+
+/* Tree rows are pills like the navigation entries: two shapes in one column would blur which
+   one is current. The expander sits at the left end of the pill with the folder icon right
+   after it, so the icon and name of a top-level folder are at the same x as the icon and text
+   of the entries below (.side-item) (16 = 14 + 2). */
+.sidebar .node {
+  border-radius: 16px; padding-block: 6px; padding-inline-start: var(--label-offset, 0px); gap: 12px;
+}
+.sidebar .node-chevron { width: 14px; margin-right: -10px; }
+.sidebar .node-chevron svg { width: 14px; height: 14px; }
+.sidebar .node-icon { width: 18px; height: 18px; }
+.sidebar .node:hover { background: var(--nav-hover); }
+.sidebar .node.selected { background: var(--nav-selected); color: var(--nav-selected-text); }
+.sidebar .node.selected .node-icon { color: var(--nav-selected-text); }
+
+/* ── Right column ── */
+.shell-right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.topstrip {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  height: 64px; padding: 8px 16px 8px 8px;
+}
+.topstrip-search { flex: 1; min-width: 0; display: flex; }
+.search-box { width: 100%; max-width: 720px; }
+.search-box .mantine-TextInput-input {
+  background: var(--search-fill); border-color: transparent; height: 46px;
+  font-size: 16px;   /* below 16px, iOS Safari zooms in on focus */
+}
+.search-box .mantine-TextInput-input:focus { background: var(--surface-panel); box-shadow: 0 1px 1px rgba(0,0,0,.1), 0 1px 3px 1px rgba(0,0,0,.08); }
+
+.user-button {
+  display: flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 8px 0 4px; margin-left: 4px;
+  border-radius: 18px; color: var(--mantine-color-text);
+}
+.user-button:hover { background: var(--nav-hover); }
+
+/* Phone width: less padding on the strip and the panel, and the avatar stands in for the
+   name. */
+@media (max-width: 639px) {
+  .topstrip { padding-right: 8px; gap: 4px; }
+  .user-button .user-name { display: none; }
+  .page { padding: 16px 16px 32px; }
+}
+
+/* The body is a white panel. Only its top-left corner is rounded, so it reads as a panel laid
+   over the Sidebar. It is a container so that full-bleed blocks inside (.detail-bleed) measure
+   the width of this panel, not of the window. */
+.body {
+  flex: 1; min-height: 0; overflow: auto; container-type: inline-size;
+  background: var(--surface-panel); border-top-left-radius: 16px;
+}
+.page {
+  width: 100%; max-width: var(--page-max); margin: 0 auto;
+  padding: 24px 28px 48px;
+}
+/* Explorer-style screens: the panes inside the panel scroll on their own. */
+.body--flush { display: flex; overflow: hidden; }

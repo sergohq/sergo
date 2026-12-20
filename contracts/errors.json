@@ -1,0 +1,103 @@
+{
+  "401": [
+    "bad_key",
+    "bad_login",
+    "inactive",
+    "no_auth",
+    "pending_approval",
+    "unknown_key"
+  ],
+  "403": [
+    "admin_only",
+    "file_only_share",
+    "password_change_required",
+    "people_only",
+    "personal_key",
+    "setup_expired"
+  ],
+  "404": [
+    "no_page_view",
+    "not_found",
+    "page_view_pending"
+  ],
+  "409": [
+    "already_processing",
+    "index_building",
+    "index_exists",
+    "index_in_use",
+    "index_not_built",
+    "index_not_on_cluster",
+    "model_exists",
+    "model_in_use",
+    "name_taken",
+    "opensearch_in_use",
+    "preset_exists",
+    "provider_in_use",
+    "roll_in_progress",
+    "username_taken"
+  ],
+  "413": [
+    "file_too_large",
+    "storage_full"
+  ],
+  "422": [
+    "as_agent_from_key",
+    "bad_code",
+    "bad_link",
+    "bad_pdf",
+    "cannot_deactivate_admin",
+    "cannot_remove_owner",
+    "email_required",
+    "empty_scope",
+    "empty_selection",
+    "insufficient_credits",
+    "invalid_agent_name",
+    "invalid_amount",
+    "invalid_email",
+    "invalid_estimate",
+    "invalid_index",
+    "invalid_model",
+    "invalid_name",
+    "invalid_notice",
+    "invalid_opensearch",
+    "invalid_overrides",
+    "invalid_preset",
+    "invalid_preset_id",
+    "invalid_request",
+    "invalid_setting",
+    "invalid_target",
+    "invalid_username",
+    "last_manager",
+    "name_required",
+    "needs_max_credits",
+    "negative_balance",
+    "not_a_default",
+    "not_direct",
+    "not_manager",
+    "not_measured",
+    "nothing_to_hand_over",
+    "opensearch_check_failed",
+    "page_out_of_range",
+    "personal_root",
+    "provider_check_failed",
+    "query_or_document",
+    "query_required",
+    "read_only_key",
+    "same_password",
+    "shared_folder_top",
+    "still_active",
+    "synced_folder",
+    "unknown_model",
+    "unknown_person",
+    "unknown_preset",
+    "weak_password",
+    "wrong_password"
+  ],
+  "429": [
+    "rate_limited"
+  ],
+  "503": [
+    "ambiguous_index",
+    "no_index"
+  ]
+}

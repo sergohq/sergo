@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.claude/worktrees/
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.ai
+
+# Extras for development: a copy of compose.override.example.yaml. Port bindings and the
+# choice of tools differ per machine, so they stay out of the shared file.
+compose.override.yaml
+compose.override.yml
+.DS_Store
+
+# Large local files such as evaluation sets and models. They can be made again.
+data/
+.claude/settings.local.json
+release/out/

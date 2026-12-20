@@ -1,0 +1,64 @@
+/* Styles for Drive only. The frame of sheet, rows and details pane is in components/list.css */
+
+/* When the status column drops out, a small badge next to the name says it */
+.drive-table .name-status { display: none; flex: none; }
+@container list (max-width: 479px) { .drive-table .name-status { display: inline-flex; } }
+
+/* Renaming inside the row, right where the name was: font size, weight and start position match
+   the display (padding 5 + border 1 = pulled back 6), and the height is lower than the row so
+   the row does not jump */
+.drive .rename-input {
+  flex: 1; min-width: 0; max-width: 360px; height: 28px; margin-left: -6px; padding: 0 5px;
+  font: inherit; font-size: var(--mantine-font-size-sm); font-weight: 500; color: inherit;
+  background: var(--mantine-color-body); border: 1px solid var(--mantine-color-accent-6);
+  border-radius: 6px; outline: none; user-select: text; cursor: text;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mantine-color-accent-6) 18%, transparent);
+}
+.drive .rename-input[aria-invalid] {
+  border-color: var(--mantine-color-error);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mantine-color-error) 18%, transparent);
+}
+.drive .shared-mark { flex: none; color: var(--mantine-color-gray-6); }
+
+.drive .doc-link {
+  color: var(--mantine-color-text); text-decoration: none; font-size: 14px; font-weight: 500;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Checkboxes show only on row hover, and on every row once anything is selected (as Dropbox
+   does). opacity, not visibility, because a hidden one must still take Tab and clicks */
+.drive .row-check { opacity: 0; transition: opacity 80ms; }
+tr.drive-row:hover .row-check, tr.drive-row.checked .row-check, .row-check:focus-within,
+.drive-table[data-selecting] .row-check { opacity: 1; }
+
+/* The open card: the beginning of the first chunk, in small type on white paper so it looks
+   like a document. The height is fixed (four lines) so cards of different sizes do not make
+   the sections below jump up and down */
+.open-card {
+  display: block; text-decoration: none; color: inherit;
+  border: 1px solid var(--surface-border); border-radius: 10px; overflow: hidden;
+  transition: border-color 120ms, box-shadow 120ms;
+}
+.open-card:hover { border-color: var(--mantine-color-accent-3); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.open-card:focus-visible { outline: 2px solid var(--mantine-color-accent-6); outline-offset: 2px; }
+.open-card-body {
+  box-sizing: border-box; height: 98px; overflow: hidden; padding: 10px 14px;
+  background: var(--surface-panel);
+}
+.open-card-text {
+  font-size: 12.5px; line-height: 1.55; color: var(--mantine-color-text);
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+  white-space: pre-line; word-break: break-word;
+}
+.open-card-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 14px; background: var(--surface-sunken); border-top: 1px solid var(--surface-border);
+}
+.open-card-go { display: inline-flex; align-items: center; gap: 2px; color: var(--mantine-color-accent-7); }
+/* The ? next to an inherited manager: icon only, so one step darker, and blue on hover */
+.inherited-tag {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%; color: var(--mantine-color-gray-6);
+}
+.inherited-tag:hover { color: var(--mantine-color-accent-6); background: var(--nav-hover); }
+.inherited-tag:focus-visible { outline: 2px solid var(--mantine-color-accent-6); outline-offset: 1px; }
